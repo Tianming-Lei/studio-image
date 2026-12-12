@@ -1,0 +1,12 @@
+{
+  "1": { "class_type": "CheckpointLoaderSimple", "inputs": { "ckpt_name": "RealVisXL_V5.0_fp16.safetensors" } },
+  "2": { "class_type": "CLIPTextEncode", "inputs": { "text": "a photo of a room, natural light", "clip": ["1", 1] } },
+  "3": { "class_type": "CLIPTextEncode", "inputs": { "text": "lowres, blurry, deformed, text, watermark", "clip": ["1", 1] } },
+  "8": { "class_type": "LoraLoaderModelOnly", "inputs": { "lora_name": "sdxl_lightning_4step_lora.safetensors", "strength_model": 1.0, "model": ["1", 0] } },
+  "10": { "class_type": "LoadImage", "inputs": { "image": "example.png" } },
+  "13": { "class_type": "LoadImageMask", "inputs": { "image": "example.png", "channel": "red" } },
+  "15": { "class_type": "InpaintModelConditioning", "inputs": { "positive": ["2", 0], "negative": ["3", 0], "vae": ["1", 2], "pixels": ["10", 0], "mask": ["13", 0], "noise_mask": true } },
+  "5": { "class_type": "KSampler", "inputs": { "seed": 0, "steps": 10, "cfg": 4.0, "sampler_name": "euler_ancestral", "scheduler": "sgm_uniform", "denoise": 1.0, "model": ["8", 0], "positive": ["15", 0], "negative": ["3", 0], "latent_image": ["15", 2] } },
+  "6": { "class_type": "VAEDecode", "inputs": { "samples": ["5", 0], "vae": ["1", 2] } },
+  "7": { "class_type": "SaveImage", "inputs": { "filename_prefix": "realvis-inpaint", "images": ["6", 0] } }
+}

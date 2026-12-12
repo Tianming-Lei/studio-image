@@ -1,0 +1,13 @@
+{
+  "1": { "class_type": "CheckpointLoaderSimple", "inputs": { "ckpt_name": "animagine-xl-4.0.safetensors" } },
+  "2": { "class_type": "CLIPTextEncode", "inputs": { "text": "masterpiece, best quality, very aesthetic, absurdres, 1girl, long black hair", "clip": ["1", 1] } },
+  "3": { "class_type": "CLIPTextEncode", "inputs": { "text": "lowres, bad anatomy, bad hands, text, watermark, worst quality", "clip": ["1", 1] } },
+  "8": { "class_type": "LoraLoaderModelOnly", "inputs": { "lora_name": "sdxl_lightning_4step_lora.safetensors", "strength_model": 1.0, "model": ["1", 0] } },
+  "9": { "class_type": "IPAdapterUnifiedLoader", "inputs": { "model": ["8", 0], "preset": "PLUS (high strength)" } },
+  "10": { "class_type": "LoadImage", "inputs": { "image": "example.png", "upload": "image" } },
+  "11": { "class_type": "VAEEncode", "inputs": { "pixels": ["10", 0], "vae": ["1", 2] } },
+  "12": { "class_type": "IPAdapterAdvanced", "inputs": { "model": ["9", 0], "ipadapter": ["9", 1], "image": ["10", 0], "weight": 0.75, "weight_type": "linear", "combine_embeds": "concat", "start_at": 0.0, "end_at": 1.0, "embeds_scaling": "V only" } },
+  "5": { "class_type": "KSampler", "inputs": { "seed": 0, "steps": 8, "cfg": 2.0, "sampler_name": "euler_ancestral", "scheduler": "sgm_uniform", "denoise": 0.62, "model": ["12", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["11", 0] } },
+  "6": { "class_type": "VAEDecode", "inputs": { "samples": ["5", 0], "vae": ["1", 2] } },
+  "7": { "class_type": "SaveImage", "inputs": { "filename_prefix": "anime-ipadapter", "images": ["6", 0] } }
+}
