@@ -1,9 +1,10 @@
-﻿# 画室出图链路（studio-image）
+# 画室出图链路（studio-image）
 
 出图全链路：画风分流（云端优先、失败回本地、参考图走本地并按画风挑工作流）、
 本地 ComfyUI 自动拉起（单飞，不重复起）、出图前腾显存、入库到图发出 QQ、
 显存仲裁（ComfyUI > 语音 > Ollama，闲置自动释放/关闭）、ComfyUI 部署修复（torch cu126）。
 
+> 上游与依赖 ｜ 上游 WhaleLife 主库：https://github.com/iinukami/whalelife ；画室插件：https://github.com/FelixTaXk/whalelife-community-studio ；图库插件：https://github.com/iinukami/whalelife-plugin-gallery
 ## 文件
 
 | 文件 | 装到 | 作用 |
