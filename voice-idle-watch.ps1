@@ -20,12 +20,14 @@ function Stop-IdleBreeze {
     $procs = @(Get-CimInstance Win32_Process -Filter "Name='breeze-server.exe'" -ErrorAction SilentlyContinue)
     foreach ($p in $procs) {
         $stopId = [int]$p.ProcessId
+        $links = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue)
+        if (!($links | Where-Object { $_.State -eq 'Listen' -and $_.OwningProcess -eq $stopId }) -or
+            ($links | Where-Object { $_.State -eq 'Established' })) { continue }
         $res = Invoke-CimMethod -InputObject $p -MethodName Terminate -ErrorAction SilentlyContinue
         if ($res -and $res.ReturnValue -eq 0) {
             Write-Note ("idle ${IdleSeconds}s -> breeze pid " + $stopId + " stopped")
         } else {
-            taskkill /IM breeze-server.exe /F > $null 2>&1
-            Write-Note ("idle ${IdleSeconds}s -> breeze stop fallback (taskkill)")
+            Write-Note ("could not stop Breeze pid " + $stopId)
         }
     }
 }

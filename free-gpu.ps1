@@ -50,6 +50,9 @@ if ($breezeBusy) {
   $breeze = @(Get-CimInstance Win32_Process -Filter ("Name='" + $BreezeProcess + ".exe'") -ErrorAction SilentlyContinue)
   foreach ($p in $breeze) {
     $stopId = [int]$p.ProcessId
+        $links = @(Get-NetTCPConnection -LocalPort $BreezePort -ErrorAction SilentlyContinue)
+        if (!($links | Where-Object { $_.State -eq 'Listen' -and $_.OwningProcess -eq $stopId }) -or
+            ($links | Where-Object { $_.State -eq 'Established' })) { continue }
     $res = Invoke-CimMethod -InputObject $p -MethodName Terminate -ErrorAction SilentlyContinue
     if ($res -and $res.ReturnValue -eq 0) {
       $results += ('breeze stopped: pid ' + $stopId)

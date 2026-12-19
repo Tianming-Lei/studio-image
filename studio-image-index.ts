@@ -137,53 +137,14 @@ export async function apply(ctx: Context) {
     return tasks.get(id) ?? null;
   };
 
-  // 图库的服务接口（ctx.get('gallery')）在当前版本里并不存在，只有 HTTP 上传入口，
-  // 所以除了走服务，还直接 POST /plugins/gallery/upload（先按 config.json 里的空密码登录拿 cookie）。
-  // 出图后拿不到 galleryId，鲸鱼就发不出图（qq_send_gallery 需要图库 id）。
-  let galleryCookie = '';
-  const galleryUpload = async (file: string, description: string): Promise<any> => {
-    try {
-      let port = 9270;
-      let password = '';
-      try {
-        const root = join(dirname(paths.dataDir), '..', '..');
-        const raw = JSON.parse(readFileSync(join(root, 'config', 'config.json'), 'utf8'));
-        port = Number(raw?.web?.port) || 9270;
-        password = String(raw?.web?.password ?? '');
-      } catch {
-        /* 读不到配置就用默认端口、空密码 */
-      }
-      const base = 'http://127.0.0.1:' + port;
-      if (!galleryCookie) {
-        const login = await fetch(base + '/api/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password }),
-        });
-        const matched = (login.headers.get('set-cookie') ?? '').match(/whale=([a-f0-9]+)/);
-        if (!matched) return null;
-        galleryCookie = 'whale=' + matched[1];
-      }
-      const name = file.split(/[\\/]/).pop() ?? 'draw.png';
-      const res = await fetch(base + '/plugins/gallery/upload?name=' + encodeURIComponent(name), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream', Cookie: galleryCookie },
-        body: readFileSync(file),
-      });
-      if (res.status === 401) {
-        galleryCookie = '';
-        return null;
-      }
-      const payload: any = await res.json().catch(() => null);
-      return payload?.asset?.id ?? null;
-    } catch {
-      return null;
-    }
-  };
+  // Only use the host-provided service. Never read host passwords or retry a failed write via HTTP.
+  let gallery: any;
+  optional?.('gallery', binding => { gallery = binding?.service; });
 
   const ingest = async (file: string, description: string, signal?: AbortSignal): Promise<any> => {
     try {
-      const gallery = (ctx as any).get?.('gallery', false);
+      ctx.signal.throwIfAborted();
+      signal?.throwIfAborted();
       if (gallery?.ingest) {
         const bytes = readFileSync(file);
         const result = await gallery.ingest(
@@ -201,9 +162,10 @@ export async function apply(ctx: Context) {
         if (id) return id;
       }
     } catch {
-      /* 服务接口失败就退回 HTTP 上传 */
+      ctx.signal.throwIfAborted();
+      signal?.throwIfAborted();
     }
-    return galleryUpload(file, description);
+    return null;
   };
 
   const finish = async (task: any, extra: Record<string, any> = {}) => {
@@ -262,6 +224,7 @@ export async function apply(ctx: Context) {
       if (shared) req.negative = shared;
     }
     // 小抄补词：只补画面细节，不改人设、年龄和已写好的外观。
+    if (req.mask) req.extra = { ...req.extra, original_prompt: req.prompt };
     const enriched = await enrichPrompt(req.prompt, kind, session?.signal);
     const promptNotes: string[] = [];
     if (enriched.added.length) {
@@ -286,27 +249,25 @@ export async function apply(ctx: Context) {
     // 都没说就用默认后端（通常是云端 Kolors）。带参考图时仍然走本地，按风格挑对应工作流。
     const style = detectArtStyle(`${req.prompt} ${text}`);
     const hasReference = Boolean(req.image) || (req.refs ?? []).length > 0;
-    const explicitBackend = Boolean(args?.backend);
+    if (req.mask && !hasReference) return { status: 'error', error: '蒙版重绘需要原图。' };
+    const explicitBackend = Boolean(String(args?.backend ?? '').trim());
     const localBackend = () => {
       if (!cfg.backends?.comfy?.enabled) return null;
       const local = backendName(cfg, 'comfy');
       return 'error' in local ? null : local;
     };
     let cloudFirst = false;
-    if (!explicitBackend) {
-      if (hasReference || req.mask) {
-        // 带参考图 / 带蒙版：直接本地（图不出本机），按画风挑工作流
-        if (picked.name !== 'comfy') {
-          const local = localBackend();
-          if (local) {
-            picked = local;
-            req.extra = { ...(req.extra ?? {}), face_lock: false };
-          }
-        }
-      } else {
-        // 纯文生图：先云端（默认后端，通常是 Kolors）；云端没反应再回落本地
-        cloudFirst = picked.name !== 'comfy';
-      }
+    if (!explicitBackend && (hasReference || req.mask)) {
+      const target = localBackend();
+      if (!target) return { status: 'error', error: '本地绘图不可用，未发送参考图或蒙版。' };
+      try {
+        if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(target.backend.baseUrl).hostname))
+          return { status: 'error', error: '参考图默认仅限本机，请确认绘图后端。' };
+      } catch { return { status: 'error', error: '本地绘图地址无效。' }; }
+      picked = target;
+      req.extra = { ...(req.extra ?? {}), face_lock: false };
+    } else if (!explicitBackend) {
+      cloudFirst = picked.name !== 'comfy';
     }
     const provider: ProviderContext = {
       backend: picked.backend,
@@ -329,9 +290,8 @@ export async function apply(ctx: Context) {
         if (req.mask) {
           // 蒙版重绘按画风挑：真人 → realvis-inpaint；二次元 → anime-animagine-inpaint
           pick =
-            (style === 'real' ? find([/realvis/i, /inpaint/i]) : style === 'anime' ? find([/anime|animagine/i, /inpaint/i]) : '') ||
-            find([/inpaint/i]) ||
-            find([/img2img|i2i/i]);
+            (style === 'anime' ? find([/anime|animagine/i, /inpaint/i]) : find([/realvis/i, /inpaint/i])) ||
+            find([/inpaint/i]);
         } else if (hasReference) {
           pick =
             style === 'real'
@@ -348,7 +308,7 @@ export async function apply(ctx: Context) {
         if (pick) {
           req.workflow = pick;
           if (req.extra?.face_lock) req.extra = { ...req.extra, face_lock: false };
-          promptNotes.push(`本地工作流：${style === 'real' ? '真人写实' : '二次元'} → ${pick}`);
+          promptNotes.push(`本地工作流：${/realvis/i.test(pick) ? '真人写实' : '二次元'} → ${pick}`);
         }
       } catch {
         /* 列不出工作流就按原来的逻辑走 */
@@ -489,7 +449,9 @@ export async function apply(ctx: Context) {
         workflow: { type: 'string', description: 'ComfyUI 工作流文件名（image_workflows 列出来的那些）' },
         image: { type: 'string', description: '参考图 / 首图的本地路径' },
         mask: { type: 'string', description: '蒙版本地路径，白=重画' },
-        strength: { type: 'number', description: '重绘强度 0–1' },
+        strength: { type: 'number', minimum: 0, maximum: 1, description: '内置蒙版重绘强度，0 只应用颜色，低强度保形，高强度重画。' },
+        recolor: { type: 'string', description: '本地蒙版换色请明确传目标色，如 #FFD218 或 黄色。重画物体、改背景或多色图案传 off。' },
+        color_scope: { type: 'string', enum: ['auto','mask'], description: 'auto 在矩形框内估计主体，mask 按精确白色蒙版换色。请覆盖整个目标，含把手等。' },
         pose: { type: 'string', description: '姿势 id / 组 key / 姿势名关键词。可选；不填就不用姿势参考，出图完全不干预。填了就把这组姿势的英文片段接进 prompt' },
         pose_view: { type: 'string', description: '姿势视角：front / diag / side / back / high / low' },
         pose_depth: { type: 'boolean', description: 'true 取深度图参考路径（配 ControlNet Depth）' },
@@ -836,7 +798,8 @@ export async function apply(ctx: Context) {
           problems.push(`#${index}: prompt 为空`);
           continue;
         }
-        const enriched = await enrichPrompt(req.prompt, 'draw');
+        if (req.mask) req.extra = { ...req.extra, original_prompt: req.prompt };
+    const enriched = await enrichPrompt(req.prompt, 'draw');
         if (enriched.added.length) req.prompt = enriched.text;
         // 共用负面（每张单独判断：这一张自己传了 negative 就用它的）
         if (!String(req.negative ?? '').trim()) {

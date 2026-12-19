@@ -12,7 +12,7 @@
 )
 # 显存管家（三个 GPU 使用者的仲裁，6 GB 卡装不下两个）：
 #   优先级：ComfyUI（本地出图） > Breeze（语音合成） > Ollama（本地大模型）
-#   1) ComfyUI 一忙：把 Ollama 的模型全部踢出显存，并把 Breeze 语音引擎关掉；
+#   1) ComfyUI 一忙：把 Ollama 的模型全部踢出显存，只关闭空闲的 Breeze 语音引擎；
 #   2) Breeze 正在合成（8139 上有活动连接）：先踢 Ollama，把显存让给它；
 #   3) ComfyUI 空闲超过 IdleSeconds：/free 卸模型（进程留着）；之后每 RefreeSeconds 再补一次；
 #   4) ComfyUI 闲置 KillAfterSeconds（默认 3600 秒＝1 小时）后整个进程关掉省内存；下次本地出图由画室插件自动拉起。
@@ -65,6 +65,9 @@ function Stop-Breeze([string]$reason) {
     if ($procs.Count -eq 0) { return }
     foreach ($p in $procs) {
         $stopId = [int]$p.ProcessId
+        $links = @(Get-NetTCPConnection -LocalPort $BreezePort -ErrorAction SilentlyContinue)
+        if (!($links | Where-Object { $_.State -eq 'Listen' -and $_.OwningProcess -eq $stopId }) -or
+            ($links | Where-Object { $_.State -eq 'Established' })) { continue }
         $stopped = $false
         $res = Invoke-CimMethod -InputObject $p -MethodName Terminate -ErrorAction SilentlyContinue
         if ($res -and $res.ReturnValue -eq 0) { $stopped = $true }
@@ -79,7 +82,7 @@ function Stop-Breeze([string]$reason) {
             Write-Log ('FAILED to stop breeze pid ' + $stopId + ' (' + $reason + ')')
         }
     }
-    Write-Log 'breeze stopped: vram released; it restarts on next speech (~12s)'
+
 }
 
 function Free-ComfyMemory {
@@ -128,7 +131,7 @@ while ($true) {
             $ollamaVram = 0
             $evictedForComfy = $true
         }
-        if ($ProtectBreeze -and $breezeRunning) {
+        if ($ProtectBreeze -and $breezeRunning -and -not $breezeBusy) {
             Stop-Breeze 'comfy is generating'
             $breezeRunning = $false
             $breezeBusy = $false
@@ -172,12 +175,23 @@ while ($true) {
         }
     }
     if ($KillAfterSeconds -gt 0 -and $idle -ge $KillAfterSeconds) {
-        $procs = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'ComfyUI' })
-        foreach ($p in $procs) {
-            Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
-            Write-Log ('idle ' + $idle + 's -> killed comfy pid ' + $p.ProcessId)
-        }
-        if ($procs.Count -gt 0) { Write-Log ('comfy closed after ' + $idle + 's idle (kill after ' + $KillAfterSeconds + 's)') }
+        try {
+            $uri = [uri]$ComfyUrl
+            if ($uri.IsLoopback) {
+                $owners = @(Get-NetTCPConnection -LocalPort $uri.Port -State Listen -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique)
+                if ($owners.Count -eq 1) {
+                    $targetId = [int]$owners[0]
+                    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$targetId" -ErrorAction Stop
+                    if ($proc.Name -match '^pythonw?\.exe$' -and $proc.CommandLine -match '(?i)D:\\ComfyUI\\' -and $proc.CommandLine -match '(main\.py|run-hidden\.pyw)(?:"|\s|$)') {
+                        $now = Invoke-RestMethod -Uri ($ComfyUrl + '/queue') -TimeoutSec 5 -ErrorAction Stop
+                        if ($now.queue_running -is [array] -and $now.queue_pending -is [array] -and !$now.queue_running.Count -and !$now.queue_pending.Count) {
+                            Stop-Process -Id $targetId -Force -ErrorAction Stop
+                            Write-Log ('idle -> stopped ComfyUI listener ' + $targetId)
+                        }
+                    }
+                }
+            }
+        } catch { Write-Log 'ComfyUI ownership or idle check failed; skipped shutdown' }
         $idle = 0
         $freed = $false
         $lastFree = 0
