@@ -1,0 +1,276 @@
+{
+  "module": "studio-image",
+  "version": "2026.12.20",
+  "files": [
+    {
+      "source": "comfy-run-hidden.pyw",
+      "path": "comfy/run-hidden.pyw",
+      "sha256": "7484370be1f851dfb9a63c7a166586147f86b9ed36ca522e2dcae6102adfe06d",
+      "accept": [
+        "7484370be1f851dfb9a63c7a166586147f86b9ed36ca522e2dcae6102adfe06d",
+        "b867090cb21d25fa3b6fe748cc338feb5c620b828fda7b26f3ed56f86a1ebdfa"
+      ],
+      "create": true
+    },
+    {
+      "source": "free-gpu.ps1",
+      "path": "free-gpu.ps1",
+      "sha256": "972a346dbc70dc7b61e9729a3398dbb9e5192ae8042f3f5e9c736e59bcf7a5bc",
+      "accept": [
+        "1d4068e385a8ab34192d93968011008fec27233311355bb0dd8fd3a7475d9ad7",
+        "1f412a5c8fb89f56362f762c11dd2521a3bcb9e5c0efd27f4cfcd67e3ab86b70",
+        "972a346dbc70dc7b61e9729a3398dbb9e5192ae8042f3f5e9c736e59bcf7a5bc",
+        "eff69eb99af04ea6a5f903d150d45c492b0869caf71612fdebe2a62787b9cf5d"
+      ],
+      "create": true
+    },
+    {
+      "source": "gallery-index.ts",
+      "path": "plugins/gallery/src/index.ts",
+      "sha256": "9ee18c907fa759e9fe4db4d85c849cfade0385ff406706ca284841bb8a7ee4ff",
+      "accept": [
+        "53cfabdcb4d1fdf6a0d278b1d06ea7438382727556f15bd4432c99e999e62077",
+        "5872e736d8337b71662bfa4b1eeea2404325e42fe60ec89d64eaba98d4c41724",
+        "9ee18c907fa759e9fe4db4d85c849cfade0385ff406706ca284841bb8a7ee4ff",
+        "fa93e063ec82cf26297fd00166defa2d5952886e5bdeb5cfd5ec3691722ad5d3"
+      ],
+      "create": false
+    },
+    {
+      "source": "gpu-idle-watch.ps1",
+      "path": "gpu-idle-watch.ps1",
+      "sha256": "f1ea04c4f914ba5c4ed3fdba03004c832def62acfeba51b2a1af1dd29458f137",
+      "accept": [
+        "0ce7d0cd4b8c92db9029c76f4a87a8e33561a17206fa2b74a6a87092d3bc4449",
+        "10a9373aa7b05b158a0349b564a0f0db867da7d3dc94fd39d3a93544e2daff02",
+        "48920ed891e321b6f8d33ab353458a7e7feb8a07e21216ce500a0b50054ce542",
+        "f1ea04c4f914ba5c4ed3fdba03004c832def62acfeba51b2a1af1dd29458f137"
+      ],
+      "create": true
+    },
+    {
+      "source": "studio-image-index.ts",
+      "path": "plugins/studio/sub/image/index.ts",
+      "sha256": "6e19a23e548e3098b3e935b0876ae431ceab6efdcd8151df7f04760bd1e2960d",
+      "accept": [
+        "143d6d8785209211123f9eebfaea1b89a975ff2adbf94da0b041b853c66c65d3",
+        "2a58c882b6ed0f9fe5e159f59127a9400da239a63ab77bf1bb1af8173ccfc061",
+        "6e19a23e548e3098b3e935b0876ae431ceab6efdcd8151df7f04760bd1e2960d",
+        "90eacb8e59625048e5ae4894039f69e65b1287fe58d979e18989fc684d037b28",
+        "d14c31a14a867c94825305d2804d93596160d25542cc219e17009185e5e426b7"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-providers.ts",
+      "path": "plugins/studio/lib/providers.ts",
+      "sha256": "39a883c077ae0fbcba379a98baf830ad99b6106530cad341bd2b08149f2183e3",
+      "accept": [
+        "08045f1cd08ac1e84b4f86895780a714611ae0afdf70aa2a18138e9e33647393",
+        "39a883c077ae0fbcba379a98baf830ad99b6106530cad341bd2b08149f2183e3",
+        "7ae165b802c9f2319041cc0408108067dc103db7fa1e738a0ce957279ea67d4f",
+        "7e1b73526a620511408aad8c93426a305ac8ed2543468ec5c382bbb4f2e80f19",
+        "f7574055e824df2a7dbf963e774f8549ae3b818bfe3704745375d308b48d8f7d"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-setup.ts",
+      "path": "plugins/studio/lib/setup.ts",
+      "sha256": "77bdbce77efed57335fe20039d7755992a5bac98893a446297c9f788341aac2f",
+      "accept": [
+        "77bdbce77efed57335fe20039d7755992a5bac98893a446297c9f788341aac2f",
+        "d30da4ead573503045383185863a3ee510c34a7c89c9df343d0445f769a79a4b"
+      ],
+      "create": false
+    },
+    {
+      "source": "voice-idle-watch.ps1",
+      "path": "voice-idle-watch.ps1",
+      "sha256": "927fe3a307116abec702adfbaca0d6b6e7cba1d180337831d464cdd81249b652",
+      "accept": [
+        "590288ac990e7373c5071f4600e61b69881159acc2aac5a26d444dae70be9fe9",
+        "66054942ea2b3cffe775496bf0827a53d7e09ecf9476ea6979d2f035dd4680b3",
+        "8246b9619cd1979181801184911584c3326b767cc380a324092a5eff2b1c52a0",
+        "927fe3a307116abec702adfbaca0d6b6e7cba1d180337831d464cdd81249b652"
+      ],
+      "create": true
+    },
+    {
+      "source": "停止显卡守护.bat",
+      "path": "停止显卡守护.bat",
+      "sha256": "8a05533e0ac1f1fa4546c9e5b8c891a5eb7316b1bbc265756caa532fdec6a896",
+      "accept": [
+        "4ec1f019933e02def8c0d07c3150f6765aec9fcaeaf7c1f3989e3ecf698b26ad",
+        "8a05533e0ac1f1fa4546c9e5b8c891a5eb7316b1bbc265756caa532fdec6a896"
+      ],
+      "create": true
+    },
+    {
+      "source": "停止语音引擎.bat",
+      "path": "停止语音引擎.bat",
+      "sha256": "b82cb0f4b90a446c5f8225e0482fda710e86561e0aaf22eca70c4e5478693ec5",
+      "accept": [
+        "b82cb0f4b90a446c5f8225e0482fda710e86561e0aaf22eca70c4e5478693ec5",
+        "eb38dc9355b0b0a3712e0ef9d69ef39a27eee61ccfaf2ea65f50f1a5ae01aa2b"
+      ],
+      "create": true
+    },
+    {
+      "source": "启动显卡守护.vbs",
+      "path": "启动显卡守护.vbs",
+      "sha256": "e2022f0662b8dceebbdc6e7d74ce5eee2040a9e197ac31d0ea502a28e0a130d3",
+      "accept": [
+        "4d6c6fa70a39c4f114591d6152fd4f9b13ce6e215ee623f6dec8f00a14da0474",
+        "e2022f0662b8dceebbdc6e7d74ce5eee2040a9e197ac31d0ea502a28e0a130d3"
+      ],
+      "create": true
+    },
+    {
+      "source": "启动语音守护.vbs",
+      "path": "启动语音守护.vbs",
+      "sha256": "022570bee2993d625796b8a6b817c06d4f2fd179484912e3fed6a2bfe340de92",
+      "accept": [
+        "022570bee2993d625796b8a6b817c06d4f2fd179484912e3fed6a2bfe340de92",
+        "e9a8eb9b75fa768790469f42553928a6b9d86dc378c2bc9f0ae932254346b8a3"
+      ],
+      "create": true
+    },
+    {
+      "source": "workflows/anime-animagine-img2img-lightning.json",
+      "path": "plugins/studio/data/workflows/anime-animagine-img2img-lightning.json",
+      "sha256": "f75691ce4a6c39112d808a616950d5928cd54ff07c2b86aac9735ccf0a4258f5",
+      "accept": [
+        "d80c700d6ac8c95d3500ccf60e77c67cf92f4286baef16029b9b5632cce650e7",
+        "f75691ce4a6c39112d808a616950d5928cd54ff07c2b86aac9735ccf0a4258f5"
+      ],
+      "create": true
+    },
+    {
+      "source": "workflows/anime-animagine-inpaint.json",
+      "path": "plugins/studio/data/workflows/anime-animagine-inpaint.json",
+      "sha256": "7d73b1cbe425f55d7a8d662a3f9f26055356a24770374efa05c113b8204ec43e",
+      "accept": [
+        "1e53d095eb13d590d9396c87d816d550944021a9070527fe91352d3645bf218c",
+        "29f7ed4967982d904d20841128f5db89afbfed8105931eaedceeae366b6f622e",
+        "2d2bc7bbace09255a51a46b145fe5c1a1236fcde7b4b2c68af484e72050befac",
+        "7d73b1cbe425f55d7a8d662a3f9f26055356a24770374efa05c113b8204ec43e",
+        "c10976567653a58cc70f2d5692e42e6027e9c5aeb6e96a5d8924cfed9f295c8a",
+        "c5c5880e3301628a3b64adde8641da644b57c2311763bbb238327f8a2ef30d22"
+      ],
+      "create": true
+    },
+    {
+      "source": "workflows/anime-animagine-t2i-lightning.json",
+      "path": "plugins/studio/data/workflows/anime-animagine-t2i-lightning.json",
+      "sha256": "a9a4c0784d74619f21989dfa094d4b1ad89be66a161bd290ea3d90d103e95579",
+      "accept": [
+        "a9a4c0784d74619f21989dfa094d4b1ad89be66a161bd290ea3d90d103e95579",
+        "b9e8707a910eb0244eeb977b5e34f7961996aa8c8ba330f6c4021c53e69257a3"
+      ],
+      "create": true
+    },
+    {
+      "source": "workflows/optional-anime-ipadapter.json",
+      "path": "plugins/studio/data/workflows/optional-anime-ipadapter.json",
+      "sha256": "fb548fb26deff0cfeeba68f1daa66f7e01923cfc1b142990d7925a5d6a2f0011",
+      "accept": [
+        "50e47a3956c43813817d72145bbe225248cd75fea447ed1916d557862d0e3c51",
+        "fb548fb26deff0cfeeba68f1daa66f7e01923cfc1b142990d7925a5d6a2f0011"
+      ],
+      "create": true
+    },
+    {
+      "source": "workflows/realvis-inpaint.json",
+      "path": "plugins/studio/data/workflows/realvis-inpaint.json",
+      "sha256": "e63cd93591c40c8f35458632878f7f10e0e722a662443577ade295e30e527420",
+      "accept": [
+        "31b3fac4fcf28aacc73388814c16d07d175df4e225765a74d9bbcba9b83e41f4",
+        "5272d3bd8fe985be5d168c9d6459f9c60b77f5fdf80fd13180091dcd044c6e7a",
+        "8477c9323a35e70cc73bd3b08d483c9fa2bf8cf78778e0631513065bef107c5b",
+        "e2a895f2f00c6ae75af66b6d2135da6367dae308f1ddfa90e56fc0ddb837f1be",
+        "e63cd93591c40c8f35458632878f7f10e0e722a662443577ade295e30e527420"
+      ],
+      "create": true
+    },
+    {
+      "source": "workflows/sdxl-realvis-img2img-lightning.json",
+      "path": "plugins/studio/data/workflows/sdxl-realvis-img2img-lightning.json",
+      "sha256": "a8f6092a3317560cd75df95b30a2cca3ab947aa81dc5e76a1e95f910c418164a",
+      "accept": [
+        "a8f6092a3317560cd75df95b30a2cca3ab947aa81dc5e76a1e95f910c418164a",
+        "ba39dea03180047bef65e0d7ce55be0b8fd933e6a8a732b60d9e9ce6b31c571b"
+      ],
+      "create": true
+    },
+    {
+      "source": "workflows/sdxl-realvis-lightning4.json",
+      "path": "plugins/studio/data/workflows/sdxl-realvis-lightning4.json",
+      "sha256": "4f4bb8d960aebe3fbde8b47ca175b195f4bde98e4c03b186662bef44c565bcfb",
+      "accept": [
+        "4f4bb8d960aebe3fbde8b47ca175b195f4bde98e4c03b186662bef44c565bcfb",
+        "71e77946f6f25f1c3940f18d9552f6c2aeb889c2c92aa3bd60e2015d7a8205f1"
+      ],
+      "create": true
+    },
+    {
+      "source": "workflows/推荐-sdxl-RealVisXL_V5.0_fp16.json",
+      "path": "plugins/studio/data/workflows/推荐-sdxl-RealVisXL_V5.0_fp16.json",
+      "sha256": "0d7c8f5044658452e18bf96ef2bdb22bce7186214b11cdf5230a362c2ff2cfd4",
+      "accept": [
+        "0d7c8f5044658452e18bf96ef2bdb22bce7186214b11cdf5230a362c2ff2cfd4",
+        "8c57b0f6dc87e22c1fc4984ba2e079f2d5056e3a24cb38d1fe3ec8c6ed0899d1"
+      ],
+      "create": true
+    },
+    {
+      "source": "studio-comfy.ts",
+      "path": "plugins/studio/lib/comfy.ts",
+      "sha256": "985f75450275b7ace616e8f6cafaa309607ebc6520b548dd11a0b360025c110c",
+      "accept": [
+        "110748248a62acbe59066fff98a4750649e3157ef41939fb0b422c46287c3fd8",
+        "1638245fb53c5a8d5d258d205d03103d72a838c70029e3f057a8450ba3ee6ec1",
+        "7d232833dbcf6a8008e1349ff82b477956e3eccb39ca8e2354ca8620cf3e9399",
+        "985f75450275b7ace616e8f6cafaa309607ebc6520b548dd11a0b360025c110c"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-comfy-workflow.ts",
+      "path": "plugins/studio/lib/comfy-workflow.ts",
+      "sha256": "933145ddc01df6abe8b41705d10f2057986749c3e168e6a206589a114bf83f3a",
+      "accept": [
+        "20d7316a6960c4e03ec67f94d83b4f37499c471b228d571697ef4be0650ceaa4",
+        "9323469dcce5c77397c573c30f145c53dd46e51bbbfdb0806483faa999d755ab",
+        "933145ddc01df6abe8b41705d10f2057986749c3e168e6a206589a114bf83f3a"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-request.ts",
+      "path": "plugins/studio/lib/request.ts",
+      "sha256": "cc323721bfa2b85c8043b9fb94d976e242018846abb675da2c2166301c281ec9",
+      "accept": [
+        "cc323721bfa2b85c8043b9fb94d976e242018846abb675da2c2166301c281ec9",
+        "fd017f2209d838fe29bf7ca820534c5c00d3bd35b9ea61b889664521de9b7c46",
+        "fe6d4f0c68540467462590f473e79989d876bb5f2e5e7c1a90261b951dda4a92"
+      ],
+      "create": false
+    },
+    {
+      "source": "imgtool.py",
+      "path": "plugins/studio/imgtool.py",
+      "sha256": "a784dc02b70a122e5a351659f8ea5c9181c38341977bc5990a1c435629d8333c",
+      "accept": [
+        "3567a03a17f2dc0d33a31e4af48c316f1c27a5acd21a9cf213f607347d9263a2",
+        "6f768d8ec616dbf4e8e3117e8c000580c2d157b1c614eefe5354d15c8b94ecff",
+        "9cc2c92a8817888c8f65a6308e97275f24ef6095d5bfd1e57eea37a28ae9f8df",
+        "a784dc02b70a122e5a351659f8ea5c9181c38341977bc5990a1c435629d8333c",
+        "c52cc37799b625837efaf141ed65fd9ab6b7ba1f624f8aab2bf202be9e5a1336",
+        "ccc8ee90ed7e7ca784dd7c3fc967c0f64e32d3f55d23321efee380c4a6d69c55",
+        "f6bdb642462819d4e593b456f747a77384b4314c68db29e40b2f92f0013ed466"
+      ],
+      "create": false
+    }
+  ]
+}

@@ -493,7 +493,7 @@ export async function apply(ctx: Context) {
   // 取图：官方 0.1.4 的 gallery_view 只会直接报"当前宿主尚不支持向主模型返回图片工具结果"，
   // 等于"按 mediaRef 取原图"这条通道永远走不通。当前宿主本身是有多模态工具结果能力的
   // （画室的 image_view 就靠它），所以这里改成 registerMultimodal，并且允许直接传 mediaRef
-  // （聊天里 qq 给的原图引用就是这种临时引用，先按会话校验入库再查看）。
+  // （聊天里 qq 给的原图引用就是这种临时引用，按会话校验后临时查看）。
   const viewImage = async (id: string) => {
     const asset = store!.get(id);
     if (asset.archived) fail("archived", "归档图片不能直接查看，请先恢复。");
@@ -518,22 +518,26 @@ export async function apply(ctx: Context) {
     id: { type: "string", description: "图库图片 id（64 位 hex）" },
     mediaRef: {
       type: "string",
-      description: "聊天/浏览里拿到的临时图片引用；会按当前会话校验并先入库再查看",
+      description: "聊天/浏览里拿到的临时图片引用；会按当前会话校验并临时查看",
     },
   };
   const viewDescription =
-    "按需查看图库里的原图；也可以直接传聊天里得到的 mediaRef（临时引用），插件会先校验并入库再查看。" +
+    "按需查看图库里的原图；也可以直接传聊天里得到的 mediaRef（临时引用），插件会校验后临时查看，不会收藏。" +
     "受原图开关和宿主多模态能力限制；不支持时明确返回不可用，不把描述伪装成看过图片。";
   const viewRun = async (x: any, session: any, signal: AbortSignal) => {
     try {
       if (x?.id) return await viewImage(text(x.id, 64, false));
       if (!x?.mediaRef) fail("source", "需要图库 id 或 mediaRef。");
-      const collected = await app.collect(
-        { mediaRef: text(x.mediaRef, 80, false) },
-        String(session?.id ?? ""),
-        signal ?? ctx.signal,
-      );
-      return await viewImage(collected.asset.id);
+      if (!config.allowOriginals) fail("originals_disabled", "原图查看已关闭。");
+      const active = signal ?? ctx.signal;
+      active.throwIfAborted();
+      const offer = store!.offered(text(x.mediaRef, 80, false), text(session?.id, 200, false));
+      const media = await inspectImage(offer.bytes);
+      active.throwIfAborted();
+      return {
+        content: [{ type: "image" as const, mimeType: media.mime, data: offer.bytes, detail: "high" as const }],
+        receipt: { action: "gallery_view", temporary: true },
+      };
     } catch (e: any) {
       return {
         content: [{ type: "text" as const, text: "看不了这张图：" + String(e?.message ?? e) }],
@@ -547,10 +551,10 @@ export async function apply(ctx: Context) {
       description: viewDescription,
       danger: "safe",
       schema: { type: "object", additionalProperties: false, properties: viewProps },
-      run: viewRun,
+      run: (x: any, session: ToolSession) => app.operation(signal => viewRun(x, session, signal), session.signal),
     });
   } else {
-    register("gallery_view", viewDescription, viewProps, [], safe((x, session, signal) => viewRun(x, session, signal)));
+    register("gallery_view", viewDescription, viewProps, [], safe(() => ({ error: "当前宿主不支持临时多模态图片，请升级后再查看。" })));
   }
   ctx.provide("gallery", {
     apiVersion: "1.0.0",

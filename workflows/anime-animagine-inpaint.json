@@ -29,17 +29,17 @@
     "class_type": "KSampler",
     "inputs": {
       "seed": 0,
-      "steps": 10,
-      "cfg": 4,
+      "steps": 8,
+      "cfg": 4.5,
       "sampler_name": "euler_ancestral",
-      "scheduler": "sgm_uniform",
-      "denoise": 1,
+      "scheduler": "normal",
+      "denoise": 0.2,
       "model": [
-        "8",
+        "1",
         0
       ],
       "positive": [
-        "15",
+        "2",
         0
       ],
       "negative": [
@@ -47,8 +47,8 @@
         0
       ],
       "latent_image": [
-        "15",
-        2
+        "16",
+        0
       ]
     }
   },
@@ -70,18 +70,7 @@
     "inputs": {
       "filename_prefix": "anime-inpaint",
       "images": [
-        "6",
-        0
-      ]
-    }
-  },
-  "8": {
-    "class_type": "LoraLoaderModelOnly",
-    "inputs": {
-      "lora_name": "sdxl_lightning_4step_lora.safetensors",
-      "strength_model": 1,
-      "model": [
-        "1",
+        "21",
         0
       ]
     }
@@ -100,29 +89,95 @@
     }
   },
   "15": {
-    "class_type": "InpaintModelConditioning",
+    "class_type": "VAEEncode",
     "inputs": {
-      "positive": [
-        "2",
-        0
-      ],
-      "negative": [
-        "3",
+      "pixels": [
+        "10",
         0
       ],
       "vae": [
         "1",
         2
-      ],
-      "pixels": [
-        "10",
+      ]
+    }
+  },
+  "16": {
+    "class_type": "SetLatentNoiseMask",
+    "inputs": {
+      "samples": [
+        "15",
         0
       ],
       "mask": [
         "13",
         0
+      ]
+    }
+  },
+  "17": {
+    "class_type": "MaskToImage",
+    "inputs": {
+      "mask": [
+        "13",
+        0
+      ]
+    }
+  },
+  "18": {
+    "class_type": "ImageBlur",
+    "inputs": {
+      "image": [
+        "17",
+        0
       ],
-      "noise_mask": true
+      "blur_radius": 10,
+      "sigma": 5
+    }
+  },
+  "19": {
+    "class_type": "ImageToMask",
+    "inputs": {
+      "image": [
+        "18",
+        0
+      ],
+      "channel": "red"
+    }
+  },
+  "20": {
+    "class_type": "MaskComposite",
+    "inputs": {
+      "destination": [
+        "13",
+        0
+      ],
+      "source": [
+        "19",
+        0
+      ],
+      "x": 0,
+      "y": 0,
+      "operation": "multiply"
+    }
+  },
+  "21": {
+    "class_type": "ImageCompositeMasked",
+    "inputs": {
+      "destination": [
+        "10",
+        0
+      ],
+      "source": [
+        "6",
+        0
+      ],
+      "x": 0,
+      "y": 0,
+      "resize_source": true,
+      "mask": [
+        "20",
+        0
+      ]
     }
   }
 }

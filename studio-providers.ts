@@ -9,6 +9,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Additional terms under AGPLv3 Section 7: see LICENSE-ADDITIONAL.
  */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { resolvePython } from './config.ts';
+import { runImgtool } from './media.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import type { BackendCfg, StudioConfig } from './config.ts';
@@ -172,7 +176,66 @@ async function downloadTo(
 
 /* ────────────────────────────── ComfyUI 直连 ────────────────────────────── */
 
+
+// Use a guide only for an explicit colour edit or an unambiguous masked colour prompt.
+function requestedTint(req: GenRequest): string {
+  const supplied = String(req.extra?.recolor ?? '').trim().toLowerCase();
+  if (supplied === 'off') return '';
+  const palette: Record<string,string> = {
+    yellow:'ffd218', red:'ef3834', blue:'367be7', green:'38b458', orange:'ff8a1d',
+    purple:'995ae8', pink:'ff93bc', cyan:'29d8e6', brown:'a9673e', white:'ffffff', black:'202020',
+    黄色:'ffd218', 红色:'ef3834', 蓝色:'367be7', 绿色:'38b458', 橙色:'ff8a1d',
+    紫色:'995ae8', 粉色:'ff93bc', 青色:'29d8e6', 棕色:'a9673e', 白色:'ffffff', 黑色:'202020'
+  };
+  if (supplied) {
+    if (/^#[a-f0-9]{6}$/.test(supplied)) return supplied.slice(1);
+    if (Object.hasOwn(palette,supplied)) return palette[supplied];
+    throw Error('换色参数请使用 #RRGGBB、常用颜色名或 off。');
+  }
+  const text = String(req.extra?.original_prompt ?? req.prompt).toLowerCase();
+  if (/不要(?:改成|换成|变成|涂成)|别改成|保持原色|不改色|\b(?:without|avoid|not|keep the original)\b/.test(text)) return '';
+  const explicit = text.match(/(?:换成|改成|变成|涂成|染成|调成|改为|recolou?r.*?\bto\s+|change.*?\bto\s+)(?:亮|鲜|明|bright\s+)?([红黄蓝绿橙紫粉青棕白黑]色|[a-z]+)/);
+  if (explicit && Object.hasOwn(palette,explicit[1])) return palette[explicit[1]];
+  if (/替换|换掉|重新设计|换一个|重画|增加|添加|移除|删除|去掉|戴着|穿着|\b(?:replace|remove|add|draw|redesign|instead|wearing|holding|erase|transform)\b/.test(text)) return '';
+  const tokens = text.match(/\b(?:yellow|red|blue|green|orange|purple|pink|cyan|brown|white|black)\b|[红黄蓝绿橙紫粉青棕白黑]色/g) ?? [];
+  const choices = [...new Set(tokens.map(word => palette[word]))];
+  if (choices.length !== 1 || /背景|天空|灯光|色调|\b(?:background|lighting|sky|sunset|monochrome|gradient|stripes?|pattern)\b/.test(text)) return '';
+  if (/\b(?:with|wearing|beside|behind|under|over|near|holding)\s+(?:a |an )?(?:bright |dark |light )?(?:yellow|red|blue|green|orange|purple|pink|cyan|brown|white|black)\b/.test(text)) return '';
+  return choices[0];
+}
+
 async function runComfy(req: GenRequest, ctx: ProviderContext): Promise<GenResult> {
+  const preset = String(req.workflow || ctx.backend.workflow || '').trim();
+  if (!req.mask || !/^(anime-animagine|realvis)-inpaint\.json$/i.test(preset))
+    return runComfyGraph(req, ctx);
+  const tint = requestedTint(req);
+  const refs = [req.image, ...(req.refs ?? [])].filter(Boolean);
+  if (refs.length !== 1) throw Error('蒙版重绘需要一张原图。');
+  if (req.strength !== undefined && (!Number.isFinite(req.strength) || req.strength < 0 || req.strength > 1))
+    throw Error('重绘强度应在 0 到 1 之间。');
+  if (!tint) return runComfyGraph(req, ctx);
+  const python = resolvePython(ctx.cfg, ctx.cfg.comfyRoot);
+  if (!python) throw Error('换色需要画室已配置的 Python。');
+  mkdirSync(ctx.outDir,{recursive:true});
+  const dir = await mkdtemp(join(ctx.outDir, '.recolor-'));
+  try {
+    const prep = await runImgtool(python, fileURLToPath(new URL('../imgtool.py',import.meta.url)), [
+      'recolor','--source',String(refs[0]),'--mask',req.mask,'--color',tint,'--out-dir',dir,
+      '--style',/^anime/i.test(preset) ? 'anime' : 'photo',
+      '--scope',req.extra?.color_scope === 'mask' ? 'mask' : 'auto',
+    ], 60000,ctx.signal);
+    if (!prep.ok) throw Error(prep.error || '生成换色引导图失败。');
+    ctx.signal?.throwIfAborted();
+    const result = await runComfyGraph({...req, image:join(dir,'guide.png'), refs:[], mask:join(dir,'mask.png'),
+      strength:req.strength ?? 0},ctx,true);
+    if (result.ok) result.notes = [...(result.notes ?? []), '换色 #'+tint+' · '+(prep.filtered?'蒙版内主体估计':'按蒙版')+' · 保留原图轮廓'];
+    return result;
+  } finally {
+    await rm(dir,{recursive:true,force:true,maxRetries:3});
+  }
+}
+
+async function runComfyGraph(req: GenRequest, ctx: ProviderContext, guided = false): Promise<GenResult> {
   const { backend, outDir, workflowsDir, mappingsDir, canvasDir, modelsDir, signal } = ctx;
   const client = new ComfyClient(backend.baseUrl, Math.min(backend.timeoutMs, 300_000));
 
@@ -181,7 +244,8 @@ async function runComfy(req: GenRequest, ctx: ProviderContext): Promise<GenResul
   const autoBuild = Boolean(req.model || req.family || (req.loras ?? []).length) && !preferred && Boolean(ctx.modelsDir || modelsDir);
   // 给了参考图又没指定工作流：走 MOSS-Image Edit 现拼（不需要训角色 LoRA 也能锁住同一张脸）。
   const refImages = [req.image, ...(req.refs ?? [])].filter((item): item is string => Boolean(item));
-  const forceEdit = refImages.length > 0 && req.extra?.face_lock === true;
+  if (req.mask && (!preferred || !refImages.length)) return { ok: false, backend: 'comfy', error: '蒙版重绘需要原图和支持蒙版的工作流' };
+  const forceEdit = !req.mask && refImages.length > 0 && req.extra?.face_lock === true;
   const autoEdit = refImages.length > 0 && (!preferred || forceEdit);
   let name = preferred;
   let workflow: Record<string, any> | null = null;
@@ -303,7 +367,12 @@ async function runComfy(req: GenRequest, ctx: ProviderContext): Promise<GenResul
   if (req.cfg !== undefined) values.cfg = req.cfg;
   if (req.sampler) values.sampler_name = req.sampler;
   if (req.scheduler) values.scheduler = req.scheduler;
-  if (req.image && mapping.slots.image_1) values.image_1 = req.image;
+  if (req.mask && !mapping.slots.mask) return { ok: false, backend: 'comfy', error: '工作流没有蒙版输入，已停止重绘' };
+  for (const [i, ref] of refImages.entries()) {
+    const key = 'image_' + (i + 1);
+    if (!mapping.slots[key]) return { ok: false, backend: 'comfy', error: '工作流缺少参考图输入 ' + key };
+    values[key] = ref;
+  }
   if (req.mask && mapping.slots.mask) values.mask = req.mask;
   // extra 是逃生口：工作流里认出什么槽，就允许调用方填什么（length、denoise、fps……）
   for (const [key, value] of Object.entries(req.extra ?? {})) {
@@ -331,6 +400,25 @@ async function runComfy(req: GenRequest, ctx: ProviderContext): Promise<GenResul
     return { ok: false, error: `工作流「${name}」没有可写的提示词入口：${describeSlots(mapping!)}`, backend: 'comfy' };
   }
 
+  if (req.mask && /^(anime-animagine|realvis)-inpaint\.json$/i.test(name)) {
+    const graph = filled.prompt;
+    if (graph['5']?.class_type !== 'KSampler' || graph['21']?.class_type !== 'ImageCompositeMasked')
+      throw Error('重绘工作流节点不匹配，请核对所选工作流。');
+    const sampler = graph['5'].inputs;
+    if (req.strength !== undefined) sampler.denoise = req.strength;
+    if (sampler.denoise === 0) {
+      // Zero is a strict no-diffusion request. Keep the guide (or the original) unchanged.
+      graph['7'].inputs.images = ['10',0];
+      notes.push('强度为零，直接保留引导图，不重新生成轮廓');
+    } else if (guided || (/^anime/i.test(name) && sampler.denoise <= .3)) {
+      graph['22'] = { class_type:'ImageBlend', inputs:{
+        image1:['10',0],image2:['6',0],blend_mode:'normal',
+        blend_factor:guided ? Math.min(.45,.14+sampler.denoise*.5) : .55,
+      }};
+      graph['21'].inputs.source = ['22',0];
+    }
+    notes.push('重绘强度 '+sampler.denoise);
+  }
   let taskId = '';
   try {
     taskId = await client.submit(filled.prompt, signal);
@@ -499,14 +587,15 @@ async function runSiliconflow(req: GenRequest, ctx: ProviderContext, model: stri
   let height: number | undefined;
 
   const refs = [req.image, ...(req.refs ?? [])].filter((item): item is string => Boolean(item));
+  if (req.mask || refs.length > 1) return { ok: false, backend: 'openai', error: '当前硅基接口不支持蒙版或多张参考图，未提交' };
   if (refs.length) {
     // 硅基没有 /images/edits：换成编辑模型，把参考图放进 image。
     const edit = /(?:edit|kontext)/i.test(model) ? model : SF_EDIT_MODEL;
     if (edit !== model) notes.push(`图生图换成了 ${edit}（${model} 不吃参考图）`);
     body.model = edit;
     body.image = dataUriOfImage(refs[0]);
-    if (refs.length > 1) notes.push('只用了第一张参考图');
-    if (req.mask) notes.push('硅基接口不吃蒙版，这次忽略了 mask');
+
+
   } else {
     const wanted = requestSize(req, backend);
     const table = SF_SIZE_TABLES.find((item) => item.pattern.test(model));
