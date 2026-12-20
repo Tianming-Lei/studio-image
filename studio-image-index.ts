@@ -366,8 +366,6 @@ export async function apply(ctx: Context) {
           return `本地 ComfyUI 没开，自动拉起失败：${String(error?.message ?? error).slice(0, 80)}（${comfyLogHint}）`;
         }
       }
-      const freed = await freeGpuForLocal();
-      if (freed) notes.push(freed);
       return notes.join('；');
     };
     const ensureLocal = (): Promise<string> => {
@@ -382,7 +380,7 @@ export async function apply(ctx: Context) {
       const wakeNote = target.name === 'comfy' ? await ensureLocal() : '';
       const record = tasks.create(
         { kind: 'image', backend: target.name, prompt: req.prompt, width: req.width, height: req.height },
-        (signal) => runBackend(target.name, req, { ...provider, backend: target.backend, signal }),
+        (signal) => runBackend(target.name, req, { ...provider, backend: target.backend, signal, beforeLocalDraw: freeGpuForLocal }),
       );
       const waited = Number(args?.wait_seconds ?? waitDefault);
       const finished = await waitTask(record.id, Math.min(600, Math.max(0, waited)) * 1000, session?.signal);

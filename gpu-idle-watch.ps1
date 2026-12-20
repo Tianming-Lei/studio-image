@@ -32,7 +32,7 @@ function Write-Log([string]$msg) {
 function Get-OllamaModels {
     $rows = @()
     try {
-        $ps = Invoke-RestMethod -Uri ($OllamaUrl + '/api/ps') -TimeoutSec 5
+        $ps = Invoke-RestMethod -Uri ($OllamaUrl + '/api/ps') -TimeoutSec 5 -DisableKeepAlive
         foreach ($m in @($ps.models)) {
             if (-not $m.model) { continue }
             $rows += [pscustomobject]@{ model = [string]$m.model; vram = [double]$m.size_vram }
@@ -42,11 +42,25 @@ function Get-OllamaModels {
 }
 
 function Evict-OllamaModels {
-    foreach ($m in @(Get-OllamaModels)) {
-        $body = @{ model = $m.model; keep_alive = 0 } | ConvertTo-Json -Compress
-        Invoke-RestMethod -Uri ($OllamaUrl + '/api/generate') -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 20 | Out-Null
-        Write-Log ('evict ollama: ' + $m.model)
-    }
+    $m = New-Object Threading.Mutex($false,'Local\WhaleLifeLocalInference')
+    $held = $false
+    try {
+        try { $held = $m.WaitOne(0) } catch [Threading.AbandonedMutexException] { $held = $true }
+        if (!$held) { Write-Log 'defer unload: local inference active'; return $false }
+        foreach ($model in @(Get-OllamaModels)) {
+            $port = ([uri]$OllamaUrl).Port
+            if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpConnections() |
+                Where-Object { $_.LocalEndPoint.Port -eq $port -and $_.State -eq 'Established' }) {
+                Write-Log 'defer unload: Ollama client connected'
+                return $false
+            }
+            $body = @{ model = $model.model; keep_alive = 0 } | ConvertTo-Json -Compress
+            Invoke-RestMethod -Uri ($OllamaUrl + '/api/generate') -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 20 -DisableKeepAlive -ErrorAction Stop | Out-Null
+            Write-Log ('evict ollama: ' + $model.model)
+        }
+        return $true
+    } catch { Write-Log 'Ollama unload deferred after probe or service error'; return $false }
+    finally { if ($held) { $m.ReleaseMutex() }; if ($m) { $m.Dispose() } }
 }
 
 function Get-BreezeProcess {
@@ -127,9 +141,8 @@ while ($true) {
         $freed = $false
         $lastFree = 0
         if ($EvictOllama -and -not $evictedForComfy -and $ollamaModels.Count -gt 0) {
-            Evict-OllamaModels
-            $ollamaVram = 0
-            $evictedForComfy = $true
+            $evictedForComfy = Evict-OllamaModels
+            if ($evictedForComfy) { $ollamaVram = 0 }
         }
         if ($ProtectBreeze -and $breezeRunning -and -not $breezeBusy) {
             Stop-Breeze 'comfy is generating'
@@ -143,9 +156,7 @@ while ($true) {
 
     # --- Breeze 正在合成时把 Ollama 让开（跟 ComfyUI 在不在跑无关）---
     if ($breezeRunning -and $breezeBusy -and $EvictOllama -and $ollamaModels.Count -gt 0) {
-        Evict-OllamaModels
-        $ollamaVram = 0
-        Write-Log 'breeze is synthesising -> ollama evicted to give it vram'
+        if (Evict-OllamaModels) { $ollamaVram = 0 }
     }
 
     # --- ComfyUI 不在跑：只记一次，别管空闲逻辑 ---
