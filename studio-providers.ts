@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Additional terms under AGPLv3 Section 7: see LICENSE-ADDITIONAL.
  */
+import { gpuLease } from './gpu-lease.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolvePython } from './config.ts';
@@ -45,6 +46,7 @@ import {
 } from './util.ts';
 
 export type ProviderContext = {
+  beforeLocalDraw?: () => Promise<string>;
   backend: BackendCfg;
   cfg: StudioConfig;
   outDir: string;
@@ -861,7 +863,19 @@ export async function runBackend(
   if (!runner) return { ok: false, error: `没有这个后端：${name}`, backend: name };
   if (!req.prompt || !String(req.prompt).trim()) return { ok: false, error: 'prompt 不能为空', backend: name };
   try {
-    return await runner(req, ctx);
+    if (name !== 'comfy' || !/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?=[:/]|$)/i.test(ctx.backend.baseUrl)) {
+      return await runner(req, ctx);
+    }
+    const signal = ctx.signal ?? new AbortController().signal;
+    const release = await gpuLease('draw', signal);
+    try {
+      signal.throwIfAborted();
+      const note = await ctx.beforeLocalDraw?.();
+      signal.throwIfAborted();
+      const result = await runner(req, ctx);
+      if (note) result.notes = [note, ...(result.notes ?? [])];
+      return result;
+    } finally { release(); }
   } catch (error: any) {
     return { ok: false, error: String(error?.message ?? error), backend: name };
   }

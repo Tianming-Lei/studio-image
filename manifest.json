@@ -1,6 +1,6 @@
 {
   "module": "studio-image",
-  "version": "2026.12.20.3",
+  "version": "2026.12.20.7",
   "files": [
     {
       "source": "comfy-run-hidden.pyw",
@@ -15,8 +15,9 @@
     {
       "source": "free-gpu.ps1",
       "path": "free-gpu.ps1",
-      "sha256": "972a346dbc70dc7b61e9729a3398dbb9e5192ae8042f3f5e9c736e59bcf7a5bc",
+      "sha256": "084be6b996089c8acebc6f43530fb534be567ab5622228c87b74ae8123273cd5",
       "accept": [
+        "084be6b996089c8acebc6f43530fb534be567ab5622228c87b74ae8123273cd5",
         "1d4068e385a8ab34192d93968011008fec27233311355bb0dd8fd3a7475d9ad7",
         "1f412a5c8fb89f56362f762c11dd2521a3bcb9e5c0efd27f4cfcd67e3ab86b70",
         "972a346dbc70dc7b61e9729a3398dbb9e5192ae8042f3f5e9c736e59bcf7a5bc",
@@ -39,11 +40,12 @@
     {
       "source": "gpu-idle-watch.ps1",
       "path": "gpu-idle-watch.ps1",
-      "sha256": "f1ea04c4f914ba5c4ed3fdba03004c832def62acfeba51b2a1af1dd29458f137",
+      "sha256": "90f0836c5a17f35489577783c28205f3ee0ed92e4f4abdc0ab529cf38df1654c",
       "accept": [
         "0ce7d0cd4b8c92db9029c76f4a87a8e33561a17206fa2b74a6a87092d3bc4449",
         "10a9373aa7b05b158a0349b564a0f0db867da7d3dc94fd39d3a93544e2daff02",
         "48920ed891e321b6f8d33ab353458a7e7feb8a07e21216ce500a0b50054ce542",
+        "90f0836c5a17f35489577783c28205f3ee0ed92e4f4abdc0ab529cf38df1654c",
         "f1ea04c4f914ba5c4ed3fdba03004c832def62acfeba51b2a1af1dd29458f137"
       ],
       "create": true
@@ -51,22 +53,24 @@
     {
       "source": "studio-image-index.ts",
       "path": "plugins/studio/sub/image/index.ts",
-      "sha256": "6e19a23e548e3098b3e935b0876ae431ceab6efdcd8151df7f04760bd1e2960d",
+      "sha256": "dc88c719fdbfa7619ba4077aeed12545e3295e86d53c6b1d1c9331b390dda4a3",
       "accept": [
         "143d6d8785209211123f9eebfaea1b89a975ff2adbf94da0b041b853c66c65d3",
         "2a58c882b6ed0f9fe5e159f59127a9400da239a63ab77bf1bb1af8173ccfc061",
         "6e19a23e548e3098b3e935b0876ae431ceab6efdcd8151df7f04760bd1e2960d",
         "90eacb8e59625048e5ae4894039f69e65b1287fe58d979e18989fc684d037b28",
-        "d14c31a14a867c94825305d2804d93596160d25542cc219e17009185e5e426b7"
+        "d14c31a14a867c94825305d2804d93596160d25542cc219e17009185e5e426b7",
+        "dc88c719fdbfa7619ba4077aeed12545e3295e86d53c6b1d1c9331b390dda4a3"
       ],
       "create": false
     },
     {
       "source": "studio-providers.ts",
       "path": "plugins/studio/lib/providers.ts",
-      "sha256": "39a883c077ae0fbcba379a98baf830ad99b6106530cad341bd2b08149f2183e3",
+      "sha256": "1f4051f5670e6235f43c1b89bd2943bf23cd1f063d519698f23f24e682c93882",
       "accept": [
         "08045f1cd08ac1e84b4f86895780a714611ae0afdf70aa2a18138e9e33647393",
+        "1f4051f5670e6235f43c1b89bd2943bf23cd1f063d519698f23f24e682c93882",
         "39a883c077ae0fbcba379a98baf830ad99b6106530cad341bd2b08149f2183e3",
         "7ae165b802c9f2319041cc0408108067dc103db7fa1e738a0ce957279ea67d4f",
         "7e1b73526a620511408aad8c93426a305ac8ed2543468ec5c382bbb4f2e80f19",
@@ -271,6 +275,15 @@
         "f6bdb642462819d4e593b456f747a77384b4314c68db29e40b2f92f0013ed466"
       ],
       "create": false
+    },
+    {
+      "source": "gpu-lease.ts",
+      "path": "plugins/studio/lib/gpu-lease.ts",
+      "create": true,
+      "accept": [
+        "5d7164c29f685469ab60f0aa0f7a09fe106ea361b39fb11b34b6bde900308146"
+      ],
+      "sha256": "5d7164c29f685469ab60f0aa0f7a09fe106ea361b39fb11b34b6bde900308146"
     }
   ]
 }

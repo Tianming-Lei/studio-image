@@ -1,5 +1,13 @@
 # 画室与蒙版换色
 
+## 2026.12.20.7 本地推理内存保护
+
+针对内存不超过 24 GiB 的 Windows 电脑。建议同时更新 vision-plugin、studio-image、edge-tts-voice-monitor、whalelife-monitor 或使用八模块合集。更新后重载视觉、画室和语音插件，并重启显卡闲置守护。无需新计划任务。
+
+- 同一 Windows 会话内，本地 Ollama 的 qwen3.5:2b / 4b 识图、画室回环 ComfyUI 绘图和回环 Breeze 常规语音合成使用同一互斥锁。排队最多 60 秒，等待计入调用超时。独立客户端和其他工作流不受该锁约束。
+- 通过系统 PowerShell 检查 Windows 剩余提交额度。4B、2B、语音冷启动分别预留 7168、5120、5632 MiB，检测到已有对应服务进程时预留 2048 MiB。进程检测只是估计。余量不足最多再等 16 秒，仍不足则返回提示。识图模型空闲保留时间缩短到 12 秒，连续调用仍能复用。不会自动重发失败请求。
+- 显卡守护在本地推理占用锁或 Ollama 有活动连接时延后卸载。低内存保护可降低并发压力，不能保证消除推理引擎内部的批处理断言。未修改系统分页文件、驱动或 Ollama 程序。
+
 ## 2026.12.20.3 功能实测
 
 用 ComfyUI 完成 512×512 文生图，以及 RealVis 与 Animagine 两条蒙版重绘流程。重绘强度 0.2，杯身和杯柄变为黄色，测试图顶部背景像素保持一致。本次未修改绘图算法。
@@ -65,3 +73,4 @@ manifest.json 列出源文件、安装位置和已知版本哈希。发现未知
 | studio-comfy-workflow.ts | plugins/studio/lib/comfy-workflow.ts |
 | studio-request.ts | plugins/studio/lib/request.ts |
 | imgtool.py | plugins/studio/imgtool.py |
+| gpu-lease.ts | plugins/studio/lib/gpu-lease.ts |

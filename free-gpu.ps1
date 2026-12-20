@@ -24,11 +24,17 @@ function Note([string]$msg) {
 
 # 1) Ollama models
 try {
-  $ps = Invoke-RestMethod -Uri ($OllamaUrl + '/api/ps') -TimeoutSec 5
+  $ps = Invoke-RestMethod -Uri ($OllamaUrl + '/api/ps') -TimeoutSec 5 -DisableKeepAlive -ErrorAction Stop
   foreach ($m in @($ps.models)) {
     if (-not $m.model) { continue }
+    $port = ([uri]$OllamaUrl).Port
+    if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpConnections() |
+        Where-Object { $_.LocalEndPoint.Port -eq $port -and $_.State -eq 'Established' }) {
+      Note 'defer unload: Ollama client connected'
+      break
+    }
     $body = @{ model = $m.model; keep_alive = 0 } | ConvertTo-Json -Compress
-    Invoke-RestMethod -Uri ($OllamaUrl + '/api/generate') -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 15 | Out-Null
+    Invoke-RestMethod -Uri ($OllamaUrl + '/api/generate') -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 15 -DisableKeepAlive -ErrorAction Stop | Out-Null
     $results += ('ollama unloaded: ' + $m.model)
     Note ('unloaded ollama model ' + $m.model)
   }
