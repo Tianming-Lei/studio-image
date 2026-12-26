@@ -272,9 +272,20 @@ function torchSpec(gpu: GpuInfo[]) {
   return { args: ['torch', 'torchvision', 'torchaudio'], url: 'https://download.pytorch.org/whl/cu124', label: 'CUDA 12.4' };
 }
 
-async function waitOnline(baseUrl: string, timeoutMs = 180_000) {
+// Give an actively loading local server a grace period. Stale logs never extend a dead start.
+export function bootWindow(elapsed: number, sinceWrite: number, alive: boolean): boolean {
+  return elapsed < 180_000 || (elapsed < 360_000 && alive && sinceWrite >= 0 && sinceWrite < 120_000);
+}
+
+async function waitOnline(baseUrl: string, log: string, running: () => boolean) {
   const started = Date.now();
-  while (Date.now() - started < timeoutMs) {
+  while (true) {
+    let age = Infinity;
+    try {
+      const info = statSync(log);
+      if (info.size > 0 && info.mtimeMs >= started - 5000) age = Date.now() - info.mtimeMs;
+    } catch { /* no progress evidence */ }
+    if (!bootWindow(Date.now()-started, age, running())) break;
     const health = await comfyHealth(baseUrl, 3_000);
     if (health.online) return health;
     await new Promise((resolve) => setTimeout(resolve, 3_000));
@@ -311,7 +322,17 @@ export function pruneComfyLogs(dir: string, keep = 10) {
 }
 
 /** 起 ComfyUI（已在跑就直接返回）。日志写到 data/logs/comfyui-<时间戳>.log，启动前只保留最近 10 份。 */
-export async function startComfy(root: string, dataDir: string, baseUrl = 'http://127.0.0.1:8188'): Promise<DeployState> {
+const starting = new Map<string, Promise<DeployState>>();
+export function startComfy(root: string, dataDir: string, baseUrl = 'http://127.0.0.1:8188'): Promise<DeployState> {
+  const key = JSON.stringify([root, dataDir, baseUrl.replace(/\/+$/, '')]);
+  const prior = starting.get(key);
+  if (prior) return prior;
+  const launch = startOnce(root,dataDir,baseUrl).finally(() => starting.delete(key));
+  starting.set(key,launch);
+  return launch;
+}
+
+async function startOnce(root: string, dataDir: string, baseUrl: string): Promise<DeployState> {
   const health = await comfyHealth(baseUrl);
   if (health.online) {
     return writeDeployState(dataDir, { state: 'running', step: '已有实例', message: 'ComfyUI 已经在跑', root, url: baseUrl });
@@ -370,7 +391,7 @@ export async function startComfy(root: string, dataDir: string, baseUrl = 'http:
     });
   }
   child.unref();
-  const waited = await waitOnline(baseUrl);
+  const waited = await waitOnline(baseUrl, log, () => child.exitCode === null && child.signalCode === null);
   if (waited.online) {
     return writeDeployState(dataDir, {
       state: 'running',
@@ -385,7 +406,7 @@ export async function startComfy(root: string, dataDir: string, baseUrl = 'http:
   return writeDeployState(dataDir, {
     state: 'failed',
     step: '启动超时',
-    message: '已拉起进程但 3 分钟内没等到 /system_stats，看日志：' + log,
+    message: '服务仍未就绪，已停止等待。请先核对原进程和日志，勿重复启动。日志位于 ' + log,
     root,
     url: baseUrl,
     pid: child.pid,
