@@ -1,5 +1,23 @@
 # 画室与蒙版换色
 
+## 2026.12.27.4 智能负面词
+
+画室、画画和提示词小抄现在共用一套负面词设置。升级时请先备份，等画室空闲再安装和重载。安装包更新程序，保留本机配置和词库。
+
+在「提示词小抄」设置页填入词库里的负面词，选择模式并保存。已有共用词的安装默认使用智能匹配。下列选择只针对支持负面输入的文生图，使用参考图或蒙版时保持原流程。
+
+| 选择 | 工具参数 negative_mode | 效果 |
+| --- | --- | --- |
+| 智能匹配 | smart | 从已有词中按中英文描述筛选，静物跳过手指约束，水彩、复古胶片等保留有意的质感。能识别“不要模糊”“别加水印”和“no noise”等明确要求。保留不认识的自定义词和加权词组。 |
+| 全开 | all | 使用整份共用词库，内置示例为 10 项。 |
+| 全关 | off | 清空可写的负面输入，包括普通 ComfyUI 工作流自带的追加词。 |
+| 沿用预设 | workflow | 留给工作流或手绘预设决定。 |
+
+- draw、paint、draw_batch 和画室公开出图接口支持按次切换。批量请求中可以逐项覆盖。非空的手动 negative 优先。小抄词库留空时，智能与全开沿用原预设。promptkit=off 单独使用会跳过小抄，需清空负面输入时请明确选 negative_mode=off。
+- 只改本次内存里的请求，保留已锁定的工作流槽位。部分后端没有独立负面输入，CFG 为 1 时也可能跳过负面引导。此功能不会自动改变用户的种子、步数或 CFG。
+- 智能匹配使用本机规则，不另调模型。明确要求干净线稿或赛璐璐时会保留画面质量约束，可能选中全部词。明确的颗粒、柔焦、剪影和鱼眼需求仍然优先。构图、手部和画风仍受底模和种子影响。
+- 可在鲸鱼根目录用 Node 24 运行 node <解压目录>/test-negative.mjs。本测试使用隔离的模拟工作流，不连接真实出图服务。
+
 ## 2026.12.27.3 按需补词与动态表情
 
 - 适配画室及其图片、提示词小抄、表情包工坊三个子插件。安装前先备份，关闭正在运行的画室任务，安装后重载画室。应用包只更换程序，保留用户词库、开关、私聊和图库。画室单包中的图库代码与 2026.12.27.2 的图库修复版一致。
@@ -76,6 +94,8 @@ manifest.json 列出源文件、安装位置和已知版本哈希。发现未知
 | gallery-runtime.ts | plugins/gallery/src/runtime.ts |
 | gallery-page.html | plugins/gallery/src/page.html |
 | gallery-store.ts | plugins/gallery/src/store.ts |
+| studio-index.ts | plugins/studio/index.ts |
+| studio-types.ts | plugins/studio/lib/types.ts |
 | gallery-index.ts | plugins/gallery/src/index.ts |
 | gpu-idle-watch.ps1 | gpu-idle-watch.ps1 |
 | studio-image-index.ts | plugins/studio/sub/image/index.ts |

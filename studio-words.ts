@@ -14,6 +14,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Additional terms under AGPLv3 Section 7: see LICENSE-ADDITIONAL.
  */
+import type { GenRequest } from './types.ts';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -36,6 +37,151 @@ export type WordSemantics = {
   nsfwPrefix: string;
 };
 
+export type NegativeMode = 'smart' | 'all' | 'off' | 'workflow';
+
+export function isNegativeMode(x: unknown): x is NegativeMode {
+  return x === 'smart' || x === 'all' || x === 'off' || x === 'workflow';
+}
+
+// A comma can belong to a weighted phrase, quoted term, or escaped custom token.
+function negativeTerms(source: string) {
+  const parts: string[] = [];
+  const closers: Record<string,string> = {'(':')', '[':']', '{':'}', '<':'>', '"':'"', '“':'”'};
+  const stack: string[] = [];
+  let start = 0;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    if (c === '\\') { i++; continue; }
+    if (stack.length && stack[stack.length-1] === c) { stack.pop(); continue; }
+    if (closers[c]) stack.push(closers[c]);
+    else if (!stack.length && /[,，\n]/.test(c)) {
+      parts.push(source.slice(start,i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(source.slice(start).trim());
+  return parts.filter(Boolean);
+}
+
+const defects: Array<[string, RegExp]> = [
+  ['blurry', /模糊|糊掉|失焦|虚焦|柔焦|\b(?:blur|blurred|blurry|blurriness|soft focus)\b/],
+  ['deformed', /变形|畸形|\b(?:deformed|deformation|deformity)\b/],
+  ['extra fingers', /多余的?手指|多指|六指|\b(?:extra|six) fingers\b/],
+  ['watermark', /水印|\bwatermarks?\b/],
+  ['garbled text', /乱码|\bgarbled text\b/],
+  ['overexposed', /过曝|\b(?:overexposed|overexposure)\b/],
+  ['underexposed', /欠曝|\b(?:underexposed|underexposure)\b/],
+  ['noise', /噪点|噪声|颗粒|\b(?:noise|grain|grainy)\b/],
+  ['distortion', /畸变|扭曲|\b(?:distortion|distorted)\b/],
+  ['low quality', /低质量|\blow quality\b/],
+];
+const defect = defects.map(([,re]) => re.source).join('|');
+const exclusionPrefix = /(?:不要|不想要|禁止|避免|别|不带|不加|不含|不允许|不能|没有|无)(?:出现|添加|加上?|有|带)?\s*|\b(?:no|without|avoid|exclude|free of|do not add|don't add)\s+(?:(?:any|a|the)\s+)?/;
+const defectItem = '(?:' + defect + ')';
+const exclusions = new RegExp('(?:' + exclusionPrefix.source + ')' + defectItem +
+  '(?:(?:、|和|及|或|与|\\s+(?:or|and)\\s+)' + defectItem + ')*', 'g');
+const negativeAliases = new Map([
+  ['低质量','low quality'], ['模糊','blurry'], ['变形','deformed'], ['多余手指','extra fingers'],
+  ['水印','watermark'], ['文字乱码','garbled text'], ['过曝','overexposed'], ['欠曝','underexposed'],
+  ['噪点','noise'], ['画面畸变','distortion'],
+]);
+
+// "No blur" and "不要模糊" explicitly ask to prevent a defect. Treat only
+// known phrases as exclusions, leaving subject cues such as "no hands" intact.
+function negativeIntent(text: string) {
+  const explicit = new Set<string>();
+  const q = text.normalize('NFKC').toLowerCase().replace(exclusions, part => {
+    for (const [term,re] of defects) if (re.test(part)) explicit.add(term);
+    return ' ';
+  });
+  return {q, explicit};
+}
+
+/** Filter only known common terms. Preserve custom terms, weights and order. */
+export function selectNegative(text: string, configured: string, mode: NegativeMode) {
+  const source = configured.trim();
+  if (mode === 'off') return {mode, text: '', count: 0};
+  if (mode === 'workflow' || !source) return {mode: 'workflow' as const, text: '', count: 0};
+  const tokens = negativeTerms(source);
+  if (mode === 'all') return {mode, text:source, count:tokens.length};
+  const {q,explicit} = negativeIntent(text);
+  const human = /人物|人像|女孩|男孩|少女|女性|男性|女人|男人|姑娘|青年|老人|小孩|手指|双手|手持|手握|小朋友|小姑娘|小伙|少年|女生|男生|大叔|母亲|父亲|\b(?:\d*(?:girls?|boys?)|man|woman|men|women|person|people|human|lady|hands?|fingers?|child|children|mother|father)\b/.test(q);
+  const implied = /\b(?:portrait|holding)\b|肖像|抱着|捧着/.test(q)
+    && !/动物|猫|狗|小鸟|静物|\b(?:animal|pet|cat|dog|bird|kitten|puppy|still life)\b/.test(q);
+  const person = (human || implied)
+    && !/无人(?!机)|没有人|不画人|不含人|无人物|空无一人|\b(?:no (?:people|humans?|person)|without (?:people|humans?)|uninhabited)\b/.test(q);
+  const hands = person && !/不露手|无手|手部不入镜|看不到手|\b(?:no (?:visible )?hands|hands (?:hidden|out of (?:frame|view)))\b/.test(q);
+  const soft = /水彩|水墨|朦胧|柔焦|柔光|虚化|景深|散景|模糊|梦幻|雾气|晕染|watercolou?r|ink wash|hazy|dreamy|misty|soft (?:focus|edges?|light)|bokeh|depth of field|\bblur(?:ry|red)?\b/.test(q);
+  const texture = /胶片|噪点|颗粒|复古|纸纹|纸张|水彩|水墨|粉彩|铅笔|炭笔|素描|版画|像素画|\b(?:film|grain\w*|noise|noisy|retro|vintage|sketch|pastel|paper|charcoal|watercolou?r|pixel art|ink wash)\b/.test(q);
+  // Clean line art needs crisp contours and suppression of stray marks.
+  // Specific requests (e.g. grain, silhouettes, fisheye) still take priority.
+  const cleanLines = /赛璐璐|平涂|勾线清晰|(?:清晰|干净|精细|利落)的?(?:线稿|线条|勾线)|(?:线稿|线条)(?:清晰|干净|利落)|\b(?:(?:clean|sharp|crisp|precise) line ?(?:art|work|s)|cel[ -]?shad(?:ing|ed)|flat colours?|flat colors?)\b/.test(q);
+  const art = !cleanLines && /动漫|二次元|漫画|卡通|插画|油画|水墨|水彩|手绘|\b(?:anime|manga|cartoon|illustration|drawing|painting|watercolou?r|ink wash)\b/.test(q);
+  const abstract = /抽象|夸张|变形|畸变|扭曲|鱼眼|广角|故障艺术|超现实|\b(?:abstract|fisheye|wide.angle|distort\w*|surreal\w*|warped|glitch|caricature|chibi)\b/.test(q);
+  const bright = /过曝|高调|高光溢出|逆光|剪影|\b(?:overexpos\w*|high.key|backlit|backlighting|bloom|silhouette)\b/.test(q);
+  const dark = /欠曝|低调|暗调|夜景|夜晚|夜色|夜空|夜间|昏暗|剪影|黑暗|弱光|\b(?:underexpos\w*|low.key|low.light|dark|dim|night|silhouette|noir)\b/.test(q);
+  const lettering = /文字|招牌|海报|标语|字幕|字母|书法|排版|\b(?:text|typography|sign|lettering|poster|calligraphy|caption)\b/.test(q);
+  const keep = (token: string) => {
+    const raw = token.trim().toLowerCase();
+    const term = negativeAliases.get(raw) ?? raw;
+    if (explicit.has(term)) return true;
+    switch (term) {
+      case 'low quality': return !/低保真|故障艺术|\b(?:lo.fi|glitch)\b/.test(q);
+      case 'blurry': return !soft;
+      case 'deformed': return person && !abstract;
+      case 'extra fingers': return hands && !/六指|多指|\b(?:six fingers|extra fingers)\b/.test(q);
+      case 'watermark': return !/添加水印|带水印|加上?水印|\b(?:with|add) (?:a )?watermark\b/.test(q);
+      case 'garbled text': return (lettering || cleanLines) && !/乱码|garbled text|glitch/.test(q);
+      case 'overexposed': return !art && !bright && !texture;
+      case 'underexposed': return !art && !dark && !texture;
+      case 'noise': return !texture && !art;
+      case 'distortion': return !abstract && !art;
+      default: return true;
+    }
+  };
+  const selected = tokens.filter(keep);
+  return {mode, text: selected.length === tokens.length ? source : selected.join(', '), count:selected.length};
+}
+type NegativeService = {
+  negativePrompt?(): Promise<string>;
+  resolveNegative?(text: string, mode?: unknown): Promise<ReturnType<typeof selectNegative>>;
+};
+
+/** Shared by draw, paint, batches and other studio clients. No writes to the saved word pool. */
+export async function applyNegativePolicy(
+  req: GenRequest, input: {negative?:unknown; negative_mode?:unknown; promptkit?:unknown} | null | undefined,
+  service?: NegativeService | null,
+): Promise<string> {
+  if (req.image || req.refs?.length || req.mask) return '';
+  if (typeof input?.negative === 'string' && input.negative.trim()) {
+    req.negative = input.negative.trim();
+    req.negativeMode = 'manual';
+    return '使用本次指定的负面词';
+  }
+  if (input?.negative_mode === 'off') {
+    req.negativeMode = 'off';
+    req.negative = '';
+    return '本次关闭负面词';
+  }
+  if (input?.promptkit === 'off' || input?.negative_mode === 'workflow') return '';
+  try {
+    if (!service?.resolveNegative) {
+      if (!req.negative && service?.negativePrompt) {
+        const legacy = await service.negativePrompt();
+        if (legacy?.trim()) req.negative = legacy;
+      }
+      return '';
+    }
+    const selected = await service.resolveNegative(req.prompt, input?.negative_mode);
+    if (selected.mode === 'workflow') return '';
+    req.negativeMode = selected.mode;
+    req.negative = selected.text;
+    return '负面词' + ({smart:'智能匹配',all:'全开',off:'全关'})[selected.mode] + '，选中 ' + selected.count + ' 项';
+  } catch {
+    return '小抄暂不可用，保留原预设';
+  }
+}
+
 export type WordConfig = {
   lang: WordLangMode;
   pickCount: number;
@@ -48,6 +194,7 @@ export type WordConfig = {
   enrichLayers: string[];
   enrichCount: number;
   allowNsfw: boolean;
+  negativeMode: NegativeMode;
   negativePrompt: string;
   fields: WordFields;
   semantics: WordSemantics;
@@ -68,6 +215,7 @@ export const WORD_DEFAULT: WordConfig = {
   enrichLayers: [],
   enrichCount: 2,
   allowNsfw: false,
+  negativeMode: 'smart',
   negativePrompt: '',
   fields: { primary: 'en', secondary: 'zh' },
   semantics: { negative: 'negative', quality: 'quality', nsfwPrefix: 'nsfw' },
@@ -211,6 +359,7 @@ export function normalizeWordConfig(stored: any, categories: WordCategory[]): Wo
     enrichLayers,
     enrichCount,
     allowNsfw,
+    negativeMode: isNegativeMode(stored?.negativeMode) ? stored.negativeMode : WORD_DEFAULT.negativeMode,
     negativePrompt,
     fields,
     semantics,
@@ -532,6 +681,11 @@ export function createWordEngine(options: WordEngineOptions) {
       .join(', ');
   };
 
+  const resolveNegative = async (text: string, override?: unknown) => {
+    const cfg = await cfgOf();
+    return selectNegative(text, cfg.negativePrompt, isNegativeMode(override) ? override : cfg.negativeMode);
+  };
+
   const negativePrompt = async () => {
     const cfg = await cfgOf();
     return String(cfg.negativePrompt ?? '').trim();
@@ -807,6 +961,7 @@ export function createWordEngine(options: WordEngineOptions) {
     recipe,
     enrich,
     negativePrompt,
+    resolveNegative,
     negativeLibraryText,
     pageData,
     library,
