@@ -9,6 +9,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Context, MultimodalToolOutput } from 'whalelife';
 import { backendName, runBackend, type ProviderContext } from '../../lib/providers.ts';
+import { applyNegativePolicy } from '../../lib/words.ts';
 import { requestOf } from '../../lib/request.ts';
 import { SIZE_FOR, normalizePaintingStyle, paintPrompt, selfPortraitPrompt, selfiePrompt, snapshotPrompt, type ShootKind } from './lib/look.ts';
 import { findPoseItem, randomPaintingStyle, randomSubject, readSchedule, resolveSelfieContext, resolveSnapshotContext } from './lib/context.ts';
@@ -53,6 +54,7 @@ type PromptkitService = {
   recipe?(input: { extra?: string; lang?: string; layers?: string[] }): Promise<{ status?: string; text?: string; layers?: any[] } | null>;
   /** 共用负面提示词；空串表示没设置（不覆盖工作流自带的负面）。 */
   negativePrompt?(): Promise<string>;
+  resolveNegative?(text: string, mode?: unknown): Promise<{mode:'smart'|'all'|'off'|'workflow'; text:string; count:number}>;
 };
 
 /** 画室子插件「姿势」通过 data 目录提供姿势；draw 的 pose 参数按 id / 组 / 关键词 / current 取。 */
@@ -106,38 +108,28 @@ export async function apply(ctx: Context) {
     }
   };
 
-  /** 共用负面提示词：小抄里设置过才用；没装、没设置、出错都返回空串（不覆盖工作流自带的负面）。 */
-  const sharedNegative = async () => {
-    const service = promptkit;
-    if (typeof service?.negativePrompt !== 'function') return '';
-    try {
-      return String((await service.negativePrompt()) ?? '').trim();
-    } catch (error: any) {
-      ctx.logger.warn(`[画画] 读取共用负面提示词失败：${String(error?.message ?? error)}`);
-      return '';
-    }
-  };
-
-  // One policy for single images and batches. No unsolicited changes to edits.
+  // Determine the negative prompt from the final positive text, never from its old negative preset.
   const assist = async (req: GenRequest, args: any, kind: string, signal?: AbortSignal) => {
     const notes: string[] = [];
     if (req.mask) req.extra = { ...req.extra, original_prompt: req.prompt };
-    if (req.image || req.mask || req.refs?.length || args?.reference || args?.promptkit === 'off') return notes;
-    if (!String(req.negative ?? '').trim()) {
-      const shared = await sharedNegative();
-      if (shared) {
-        req.negative = shared;
-        notes.push('小抄共用负面词已传入 ' + shared.split(/[,，\n]/).filter(x => x.trim()).length + ' 项');
+    if (req.image || req.mask || req.refs?.length || args?.reference) return notes;
+    if (args?.promptkit !== 'off') {
+      const mode = args?.promptkit === 'creative' || args?.promptkit === 'match' ? args.promptkit : 'auto';
+      const enriched = await enrichPrompt(req.prompt, kind, signal, mode);
+      if (enriched.added.length) {
+        req.prompt = enriched.text;
+        notes.push('小抄补词：' + enriched.added.map(item => item.word).join(', '));
       }
     }
-    const mode = args?.promptkit === 'creative' || args?.promptkit === 'match' ? args.promptkit : 'auto';
-    const enriched = await enrichPrompt(req.prompt, kind, signal, mode);
-    if (enriched.added.length) {
-      req.prompt = enriched.text;
-      notes.push('小抄补词：' + enriched.added.map(item => item.word).join(', '));
+    if (kind === 'draw' || kind === 'paint') {
+      const note = await applyNegativePolicy(req, args, promptkit);
+      if (note) notes.push(note);
     }
     return notes;
   };
+
+  const negativeModeField = {type:'string', enum:['smart','all','off','workflow'],
+    description:'通常留空沿用小抄。smart 按主体与画风选词，all 用全部共用词，off 清空负面词，workflow 沿用预设。手动 negative 优先。参考图和蒙版不自动处理。'};
 
   const tasks = new TaskBox({
     dir: join(DATA, 'tasks'),
@@ -464,7 +456,8 @@ export async function apply(ctx: Context) {
       type: 'object',
       properties: {
         prompt: { type: 'string', minLength: 1, description: '画面描述' },
-        promptkit: { type: 'string', enum: ['auto', 'match', 'creative', 'off'], description: 'auto 按设置匹配短描述。match 按需补已有词的英文。creative 才随机补未指定的层。off 保留输入。重绘跳过。未传 negative 时用共用负面词。' },
+        promptkit: { type: 'string', enum: ['auto', 'match', 'creative', 'off'], description: 'auto 按设置匹配短描述。match 按需补已有词的英文。creative 才随机补未指定的层。off 保留输入。重绘跳过。未传 negative 时沿用负面词设置。' },
+        negative_mode: negativeModeField,
         negative: { type: 'string', description: '不要出现的东西（部分后端不支持）' },
         size: { type: 'string', description: '宽x高，例如 832x1216' },
         width: { type: 'integer', description: '宽（和 height 一起用，优先于 size）' },
@@ -638,6 +631,8 @@ export async function apply(ctx: Context) {
     schema: {
       type: 'object',
       properties: {
+        negative_mode: negativeModeField,
+        negative: {type:'string',description:'本次指定的负面词，优先于小抄'},
         subject: { type: 'string', description: '画什么，英文最好，例如 her brother sitting by the window；不填就随机' },
         mood: { type: 'string', description: '色调或情绪，例如「阴天，蓝得发灰」' },
         style: { type: 'string', enum: ['watercolor', 'sketch', 'illustration'], description: '不填默认水彩；随机画时随机挑' },
@@ -801,10 +796,11 @@ export async function apply(ctx: Context) {
       properties: {
         items: {
           type: 'array',
-          description: '每项至少有 prompt，可带 promptkit/negative/size/seed/steps/model/image/mask/workflow',
+          description: '每项至少有 prompt，可带 promptkit/negative_mode/negative/size/seed/steps/model/image/mask/workflow',
           items: { type: 'object' },
           minItems: 1,
         },
+        negative_mode: negativeModeField,
         backend: { type: 'string', description: '统一指定后端；item 里的 backend 会覆盖它' },
       },
       required: ['items'],
@@ -829,7 +825,7 @@ export async function apply(ctx: Context) {
           problems.push(`#${index}: prompt 为空`);
           continue;
         }
-        await assist(req, item, 'draw', session.signal);
+        await assist(req, {...item, negative_mode:item.negative_mode ?? args.negative_mode}, 'draw', session.signal);
         const provider: ProviderContext = {
           backend: picked.backend,
           cfg,
@@ -1214,7 +1210,9 @@ export async function apply(ctx: Context) {
       const paths = await studio().paths();
       const picked = backendName(cfg, input?.backend);
       if ('error' in picked) return { ok: false, error: picked.error };
-      return runBackend(picked.name, requestOf(input), {
+      const req = requestOf(input);
+      await applyNegativePolicy(req, input, promptkit);
+      return runBackend(picked.name, req, {
         backend: picked.backend,
         cfg,
         outDir: paths.outDir,

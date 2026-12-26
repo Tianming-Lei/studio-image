@@ -1,6 +1,6 @@
 {
   "module": "studio-image",
-  "version": "2026.12.27.3",
+  "version": "2026.12.27.4",
   "files": [
     {
       "source": "comfy-run-hidden.pyw",
@@ -58,8 +58,9 @@
     {
       "source": "studio-image-index.ts",
       "path": "plugins/studio/sub/image/index.ts",
-      "sha256": "9c5f44dba2dc42e3974a2b8feba48b1b38edb6f43c710512374c9ddffac85b42",
+      "sha256": "7e8ef56c513efc792dd595b3a7fe58c44002b77bdb2d790834f2668543d51619",
       "accept": [
+        "7e8ef56c513efc792dd595b3a7fe58c44002b77bdb2d790834f2668543d51619",
         "9c5f44dba2dc42e3974a2b8feba48b1b38edb6f43c710512374c9ddffac85b42",
         "dc88c719fdbfa7619ba4077aeed12545e3295e86d53c6b1d1c9331b390dda4a3",
         "143d6d8785209211123f9eebfaea1b89a975ff2adbf94da0b041b853c66c65d3",
@@ -73,8 +74,9 @@
     {
       "source": "studio-providers.ts",
       "path": "plugins/studio/lib/providers.ts",
-      "sha256": "fda40d7da3ec28ceb933e196bf0d54a7759a9c5fe68b2ac92d75bf7164770456",
+      "sha256": "ccea0d6f2432acba84f180e72368139a1fec3b0f51db1c6c092ec30e113557a9",
       "accept": [
+        "ccea0d6f2432acba84f180e72368139a1fec3b0f51db1c6c092ec30e113557a9",
         "fda40d7da3ec28ceb933e196bf0d54a7759a9c5fe68b2ac92d75bf7164770456",
         "1f4051f5670e6235f43c1b89bd2943bf23cd1f063d519698f23f24e682c93882",
         "08045f1cd08ac1e84b4f86895780a714611ae0afdf70aa2a18138e9e33647393",
@@ -298,8 +300,9 @@
     {
       "source": "studio-words.ts",
       "path": "plugins/studio/lib/words.ts",
-      "sha256": "a42cbfa452cc9c182cdae7da2ab0e85ae1670aba9d313f1f3f606fae93772f88",
+      "sha256": "483dc487afaf374d7a9f3ac65bdc799da64f5dae7feb06f7949d0016cf777328",
       "accept": [
+        "483dc487afaf374d7a9f3ac65bdc799da64f5dae7feb06f7949d0016cf777328",
         "a42cbfa452cc9c182cdae7da2ab0e85ae1670aba9d313f1f3f606fae93772f88",
         "e16497e2400eb76e0e7ae6beeee0a51303080540ecad5042558dee6a59e3b1d1"
       ],
@@ -308,8 +311,9 @@
     {
       "source": "studio-promptkit-index.ts",
       "path": "plugins/studio/sub/promptkit/index.ts",
-      "sha256": "8cf70db4edb796fa8a9f50ee609a1434cd1c076e78b41e4e7d39a26c914bae0a",
+      "sha256": "89a646d87d046852815fcc43021284b9ee9ce3a42ce0d6bb3328676f53df5ebe",
       "accept": [
+        "89a646d87d046852815fcc43021284b9ee9ce3a42ce0d6bb3328676f53df5ebe",
         "8cf70db4edb796fa8a9f50ee609a1434cd1c076e78b41e4e7d39a26c914bae0a",
         "56b6e5fdb79859f623eef826592bdcdca8635c8d8fd076465c629f98b6c2d7af"
       ],
@@ -433,6 +437,26 @@
       "accept": [
         "6aa2e179fb71d247e76c06a1b190071cfd933c76d0cb1dc3c8eeb8a9a3d3ffa4",
         "8d23ad625d112fb3122b85e4b7e0be9a0e8c5cdb6d08875517fb58edd50beefc"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-index.ts",
+      "path": "plugins/studio/index.ts",
+      "sha256": "93de3fc338aadbdf99886d6ac74560ce29a2c8ba1457292ea58543761f3d8454",
+      "accept": [
+        "93de3fc338aadbdf99886d6ac74560ce29a2c8ba1457292ea58543761f3d8454",
+        "1515986d898ff14ca60af8f43aa45a31708e8dc3fcffb05b9f208ca48a9d28c6"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-types.ts",
+      "path": "plugins/studio/lib/types.ts",
+      "sha256": "9354c11b3e9cbd9ddd4239393fbb2d4da72c3d67090b20f1ef59d8eb1f30788c",
+      "accept": [
+        "9354c11b3e9cbd9ddd4239393fbb2d4da72c3d67090b20f1ef59d8eb1f30788c",
+        "bb64357fbb55ef6bbca51d3eec623d364d53763537cc2aaf7f81e0e360623756"
       ],
       "create": false
     }

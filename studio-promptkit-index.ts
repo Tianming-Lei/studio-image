@@ -22,6 +22,7 @@ import type { Context } from 'whalelife';
 import {
   WORD_DEFAULT,
   WORD_LANG_MODES,
+  isNegativeMode,
   type WordConfig,
   type WordEngine,
 } from '../../lib/words.ts';
@@ -241,7 +242,7 @@ label.check[hidden]{display:none}
 .to-top:hover{background:var(--soft)}
 @media(max-width:640px){.grid,.checks{grid-template-columns:1fr}.to-top{right:14px;bottom:14px}}
 </style></head><body><main>
-<header><div><h1>提示词小抄设置</h1><p class="sub">${s.categories} 个分类 · ${s.tags} 条词 · 正向启用 ${s.enabledCategories} 类 / ${s.enabledTags} 条 · 共用负面 ${data.negative.text.split(/[,，\n]/).filter(t => t.trim()).length} 项</p></div></header>
+<header><div><h1>提示词小抄设置</h1><p class="sub">${s.categories} 个分类 · ${s.tags} 条词 · 正向启用 ${s.enabledCategories} 类 / ${s.enabledTags} 条 · 负面词库 ${data.negative.text.split(/[,，\n]/).filter(t => t.trim()).length} 项</p></div></header>
 ${banner}${brokenHtml}${noticeHtml}
 
 <section class="card">
@@ -303,7 +304,14 @@ ${banner}${brokenHtml}${noticeHtml}
 
 <section class="card">
   <h2>共用负面提示词</h2>
-  <p class="hint">这里填的文字会作为调用方的<b>共用负面提示词</b>：调用时自己没传 <code>negative</code> 才用它，传了就以传的为准；留空表示不覆盖调用方自带的负面。词库里负面分类的 ${data.negative.count} 条词可以一键填进来，再自己删改。</p>
+  <label>负面词模式
+    <select id="negativeMode">
+      ${([['smart','智能匹配'],['all','全开'],['off','全关'],['workflow','沿用预设']] as const).map(([id,title]) =>
+        '<option value="'+id+'"'+(cfg.negativeMode===id?' selected':'')+'>'+title+'</option>').join('')}
+    </select>
+  </label>
+  <p class="hint">智能匹配会按主体与画风筛选下方词库，保留自定义词。没有人物时跳过多余手指，胶片保留颗粒，水彩保留晕染。全开使用整份词库，全关清空可写负面输入。沿用预设或词库留空时使用原工作流。手动指定的负面词优先。</p>
+  <p class="hint">适用于普通画图和手绘。参考图和蒙版沿用原流程。部分后端没有独立负面输入，CFG 为 1 时也可能不生效。</p>
   <textarea id="negativePrompt" spellcheck="false" placeholder="low quality, blurry, watermark, ...">${esc(
     data.negative.text,
   )}</textarea>
@@ -370,7 +378,7 @@ ${banner}${brokenHtml}${noticeHtml}
     <tr><th>词条</th><td>${s.tags} 条（启用 ${s.enabledTags} 条）</td></tr>
     <tr><th>来源</th><td>随包示例词库为自撰通用词（CC0-1.0）；自己的词库见 <code>scripts/build-data.mjs --source &lt;源词库&gt;</code></td></tr>
     <tr><th>自动补词</th><td>${s.autoEnrich ? '开' : '关'} · ${s.enrichKinds.join('、') || '无动作'} · ${s.enrichLayers.join('、') || '无层'} · 最多 ${s.enrichCount} 个</td></tr>
-    <tr><th>共用负面</th><td>${data.negative.text ? `已设置（${data.negative.text.length} 字符）` : '没设置，用调用方自带的负面'}</td></tr>
+    <tr><th>共用负面</th><td>${({smart:'智能匹配', all:'全开', off:'全关', workflow:'沿用预设'})[cfg.negativeMode]} · ${data.negative.text ? `已设置（${data.negative.text.length} 字符）` : '没设置，用调用方自带的负面'}</td></tr>
   </table>
   <div class="row">
     <button id="reload">重新载入数据</button>
@@ -467,6 +475,7 @@ $('#save').onclick = async () => {
       enrichKinds: splitList($('#enrichKinds').value),
       enrichLayers: elayers().filter((x) => x.checked && !x.disabled).map((x) => x.value),
       enrichCount: Number($('#enrichCount').value),
+      negativeMode: $('#negativeMode').value,
       negativePrompt: negBox ? negBox.value : '',
       allowNsfw: nsfw,
       acknowledgeNsfw: nsfw,
@@ -480,7 +489,7 @@ $('#save').onclick = async () => {
       blockedPatterns: splitList($('#blockedPatterns').value),
     };
     const data = await post('${API_CONFIG}', body);
-    msg('已保存：启用 ' + data.stats.enabledCategories + ' 个分类 / ' + data.stats.enabledTags + ' 条词；自动补词 ' + (data.stats.autoEnrich ? '开' : '关') + '；共用负面 ' + (body.negativePrompt.trim() ? '已设置' : '未设置'));
+    msg('已保存：启用 ' + data.stats.enabledCategories + ' 个分类 / ' + data.stats.enabledTags + ' 条词；自动补词 ' + (data.stats.autoEnrich ? '开' : '关') + '；共用负面 ' + $('#negativeMode').selectedOptions[0].textContent);
   } catch (e) { msg('保存失败：' + e.message, true); }
 };
 $('#reload').onclick = async () => {
@@ -545,6 +554,7 @@ $('#reset').onclick = () => {
   $('#qualityAllowlist').value = DEFAULTS.qualityAllowlist.join(', ');
   $('#blockedPatterns').value = DEFAULTS.blockedPatterns.join('\\n');
   if (nsfwBox) nsfwBox.checked = DEFAULTS.allowNsfw;
+  $('#negativeMode').value = DEFAULTS.negativeMode;
   if (negBox) negBox.value = DEFAULTS.negativePrompt;
   cats().forEach((x) => { x.checked = !DEFAULTS.disabledCategories.includes(x.value); });
   layers().forEach((x) => { x.checked = DEFAULTS.recipeLayers.includes(x.value); });
@@ -840,6 +850,10 @@ export function apply(ctx: Context) {
         const n = Number(patch.enrichCount);
         if (!Number.isFinite(n) || n < 1 || n > 5) throw Error('自动补词数量要在 1–5 之间');
         next.enrichCount = Math.round(n);
+      }
+      if (patch?.negativeMode !== undefined) {
+        if (!isNegativeMode(patch.negativeMode)) throw Error('负面词模式无效');
+        next.negativeMode = patch.negativeMode;
       }
       if (patch?.negativePrompt !== undefined) {
         if (typeof patch.negativePrompt !== 'string') throw Error('negativePrompt 要是字符串');

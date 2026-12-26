@@ -361,7 +361,19 @@ async function runComfyGraph(req: GenRequest, ctx: ProviderContext, guided = fal
 
   seed = req.seed ?? (mapping.slots.seed ? randomSeed() : undefined);
   const values: Record<string, any> = { prompt: req.prompt };
-  if (req.negative !== undefined && mapping.slots.negative) values.negative = req.negative;
+  if (req.negative !== undefined && mapping.slots.negative) {
+    values.negative = req.negative;
+    if (req.negativeMode && !req.image && !req.mask && !req.refs?.length) {
+      // Use a per-request copy. Do not change a user's mapping, cached workflow or preserved slots.
+      const targets = mapping.slots.negative;
+      if (targets.some(t => t.mode === 'preserve'))
+        loadNotes.push('负面输入含锁定槽位，保留该槽的工作流原值');
+      mapping = {...mapping, slots:{...mapping.slots,negative:targets.map(t =>
+        t.kind === 'text' && t.mode === 'append' ? {...t, mode:'replace' as const} : t)}};
+    }
+  } else if (req.negativeMode) {
+    loadNotes.push('工作流没有可写负面词输入，未应用本次负面词设置');
+  }
   if (req.width) values.width = req.width;
   if (req.height) values.height = req.height;
   if (seed !== undefined) values.seed = seed;
@@ -398,6 +410,9 @@ async function runComfyGraph(req: GenRequest, ctx: ProviderContext, guided = fal
   }
 
   const notes = [...(mapping?.warnings ?? []), ...filled.notes, ...loadNotes];
+  if (req.negativeMode && req.negative && filled.applied.some(item => item.startsWith('negative→')) &&
+      Object.values(filled.prompt).some((node:any) => node.class_type === 'KSampler' && node.inputs?.cfg === 1))
+    notes.push('采样器 CFG 为 1，ComfyUI 可能跳过负面引导。已保留原参数');
   if (!filled.applied.some((item) => item.startsWith('prompt→'))) {
     return { ok: false, error: `工作流「${name}」没有可写的提示词入口：${describeSlots(mapping!)}`, backend: 'comfy' };
   }
@@ -864,7 +879,10 @@ export async function runBackend(
   if (!req.prompt || !String(req.prompt).trim()) return { ok: false, error: 'prompt 不能为空', backend: name };
   try {
     if (name !== 'comfy' || !/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?=[:/]|$)/i.test(ctx.backend.baseUrl)) {
-      return await runner(req, ctx);
+      const result = await runner(req, ctx);
+      if (result.ok && req.negative && req.negativeMode && (name === 'openai' || name === 'gemini'))
+        result.notes = [...(result.notes ?? []), '此后端不支持独立负面词，已跳过'];
+      return result;
     }
     const signal = ctx.signal ?? new AbortController().signal;
     const release = await gpuLease('draw', signal);
