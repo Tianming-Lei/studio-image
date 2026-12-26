@@ -1,6 +1,6 @@
 {
   "module": "studio-image",
-  "version": "2026.12.20.7",
+  "version": "2026.12.27.3",
   "files": [
     {
       "source": "comfy-run-hidden.pyw",
@@ -28,11 +28,16 @@
     {
       "source": "gallery-index.ts",
       "path": "plugins/gallery/src/index.ts",
-      "sha256": "9ee18c907fa759e9fe4db4d85c849cfade0385ff406706ca284841bb8a7ee4ff",
+      "sha256": "4a72a84e12f3ee829d9e4353b744706b4ebc02b6ea4372b07c9a2e8f008902d6",
       "accept": [
+        "4a72a84e12f3ee829d9e4353b744706b4ebc02b6ea4372b07c9a2e8f008902d6",
+        "46f14b9afcf3104229e50f96060b440e9b7b42b583d5a42c105d6d7fa35b40bf",
+        "859e11a1a58e93fcbc77b8f4913108b83016641a371cb107489ce9eb8cd1e04f",
+        "3aa78b45f00479d5a42edd1e097ffb8c010c9cd2ddddae75732dce77ec45e7b9",
+        "2fea460b051cb334db4a06da1c0a3f002f4db279ad17e21169f53608c2ef5c6a",
+        "9ee18c907fa759e9fe4db4d85c849cfade0385ff406706ca284841bb8a7ee4ff",
         "53cfabdcb4d1fdf6a0d278b1d06ea7438382727556f15bd4432c99e999e62077",
         "5872e736d8337b71662bfa4b1eeea2404325e42fe60ec89d64eaba98d4c41724",
-        "9ee18c907fa759e9fe4db4d85c849cfade0385ff406706ca284841bb8a7ee4ff",
         "fa93e063ec82cf26297fd00166defa2d5952886e5bdeb5cfd5ec3691722ad5d3"
       ],
       "create": false
@@ -53,24 +58,26 @@
     {
       "source": "studio-image-index.ts",
       "path": "plugins/studio/sub/image/index.ts",
-      "sha256": "dc88c719fdbfa7619ba4077aeed12545e3295e86d53c6b1d1c9331b390dda4a3",
+      "sha256": "9c5f44dba2dc42e3974a2b8feba48b1b38edb6f43c710512374c9ddffac85b42",
       "accept": [
+        "9c5f44dba2dc42e3974a2b8feba48b1b38edb6f43c710512374c9ddffac85b42",
+        "dc88c719fdbfa7619ba4077aeed12545e3295e86d53c6b1d1c9331b390dda4a3",
         "143d6d8785209211123f9eebfaea1b89a975ff2adbf94da0b041b853c66c65d3",
         "2a58c882b6ed0f9fe5e159f59127a9400da239a63ab77bf1bb1af8173ccfc061",
         "6e19a23e548e3098b3e935b0876ae431ceab6efdcd8151df7f04760bd1e2960d",
         "90eacb8e59625048e5ae4894039f69e65b1287fe58d979e18989fc684d037b28",
-        "d14c31a14a867c94825305d2804d93596160d25542cc219e17009185e5e426b7",
-        "dc88c719fdbfa7619ba4077aeed12545e3295e86d53c6b1d1c9331b390dda4a3"
+        "d14c31a14a867c94825305d2804d93596160d25542cc219e17009185e5e426b7"
       ],
       "create": false
     },
     {
       "source": "studio-providers.ts",
       "path": "plugins/studio/lib/providers.ts",
-      "sha256": "1f4051f5670e6235f43c1b89bd2943bf23cd1f063d519698f23f24e682c93882",
+      "sha256": "fda40d7da3ec28ceb933e196bf0d54a7759a9c5fe68b2ac92d75bf7164770456",
       "accept": [
-        "08045f1cd08ac1e84b4f86895780a714611ae0afdf70aa2a18138e9e33647393",
+        "fda40d7da3ec28ceb933e196bf0d54a7759a9c5fe68b2ac92d75bf7164770456",
         "1f4051f5670e6235f43c1b89bd2943bf23cd1f063d519698f23f24e682c93882",
+        "08045f1cd08ac1e84b4f86895780a714611ae0afdf70aa2a18138e9e33647393",
         "39a883c077ae0fbcba379a98baf830ad99b6106530cad341bd2b08149f2183e3",
         "7ae165b802c9f2319041cc0408108067dc103db7fa1e738a0ce957279ea67d4f",
         "7e1b73526a620511408aad8c93426a305ac8ed2543468ec5c382bbb4f2e80f19",
@@ -81,8 +88,9 @@
     {
       "source": "studio-setup.ts",
       "path": "plugins/studio/lib/setup.ts",
-      "sha256": "77bdbce77efed57335fe20039d7755992a5bac98893a446297c9f788341aac2f",
+      "sha256": "70056c17df8875daedb286caec6b8fac171f52bf407ce5e96ae6a10da759cea5",
       "accept": [
+        "70056c17df8875daedb286caec6b8fac171f52bf407ce5e96ae6a10da759cea5",
         "77bdbce77efed57335fe20039d7755992a5bac98893a446297c9f788341aac2f",
         "d30da4ead573503045383185863a3ee510c34a7c89c9df343d0445f769a79a4b"
       ],
@@ -230,23 +238,25 @@
     {
       "source": "studio-comfy.ts",
       "path": "plugins/studio/lib/comfy.ts",
-      "sha256": "985f75450275b7ace616e8f6cafaa309607ebc6520b548dd11a0b360025c110c",
+      "sha256": "e3e06a1def01b9bf5f75720c0fe9b95fadb5f506c24bc5bf42f0ac45ddd19f5c",
       "accept": [
+        "e3e06a1def01b9bf5f75720c0fe9b95fadb5f506c24bc5bf42f0ac45ddd19f5c",
+        "985f75450275b7ace616e8f6cafaa309607ebc6520b548dd11a0b360025c110c",
         "110748248a62acbe59066fff98a4750649e3157ef41939fb0b422c46287c3fd8",
         "1638245fb53c5a8d5d258d205d03103d72a838c70029e3f057a8450ba3ee6ec1",
-        "7d232833dbcf6a8008e1349ff82b477956e3eccb39ca8e2354ca8620cf3e9399",
-        "985f75450275b7ace616e8f6cafaa309607ebc6520b548dd11a0b360025c110c"
+        "7d232833dbcf6a8008e1349ff82b477956e3eccb39ca8e2354ca8620cf3e9399"
       ],
       "create": false
     },
     {
       "source": "studio-comfy-workflow.ts",
       "path": "plugins/studio/lib/comfy-workflow.ts",
-      "sha256": "933145ddc01df6abe8b41705d10f2057986749c3e168e6a206589a114bf83f3a",
+      "sha256": "d6375ceab25d7841b0ce65e7b0218b21cff2da1556b2ce280601c91163a79229",
       "accept": [
+        "d6375ceab25d7841b0ce65e7b0218b21cff2da1556b2ce280601c91163a79229",
+        "933145ddc01df6abe8b41705d10f2057986749c3e168e6a206589a114bf83f3a",
         "20d7316a6960c4e03ec67f94d83b4f37499c471b228d571697ef4be0650ceaa4",
-        "9323469dcce5c77397c573c30f145c53dd46e51bbbfdb0806483faa999d755ab",
-        "933145ddc01df6abe8b41705d10f2057986749c3e168e6a206589a114bf83f3a"
+        "9323469dcce5c77397c573c30f145c53dd46e51bbbfdb0806483faa999d755ab"
       ],
       "create": false
     },
@@ -284,6 +294,147 @@
         "5d7164c29f685469ab60f0aa0f7a09fe106ea361b39fb11b34b6bde900308146"
       ],
       "sha256": "5d7164c29f685469ab60f0aa0f7a09fe106ea361b39fb11b34b6bde900308146"
+    },
+    {
+      "source": "studio-words.ts",
+      "path": "plugins/studio/lib/words.ts",
+      "sha256": "a42cbfa452cc9c182cdae7da2ab0e85ae1670aba9d313f1f3f606fae93772f88",
+      "accept": [
+        "a42cbfa452cc9c182cdae7da2ab0e85ae1670aba9d313f1f3f606fae93772f88",
+        "e16497e2400eb76e0e7ae6beeee0a51303080540ecad5042558dee6a59e3b1d1"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-promptkit-index.ts",
+      "path": "plugins/studio/sub/promptkit/index.ts",
+      "sha256": "8cf70db4edb796fa8a9f50ee609a1434cd1c076e78b41e4e7d39a26c914bae0a",
+      "accept": [
+        "8cf70db4edb796fa8a9f50ee609a1434cd1c076e78b41e4e7d39a26c914bae0a",
+        "56b6e5fdb79859f623eef826592bdcdca8635c8d8fd076465c629f98b6c2d7af"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-meme-index.ts",
+      "path": "plugins/studio/sub/meme/index.ts",
+      "sha256": "1310767f1eabb908fd55bea31d278982eadaf565aaf9029453e65c2470b74a77",
+      "accept": [
+        "1310767f1eabb908fd55bea31d278982eadaf565aaf9029453e65c2470b74a77",
+        "8a30e6a6a985b9091e6fbf454a52edebe77ba9defbc0fa8de15153e7cf06024b"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-meme-plugin.yaml",
+      "path": "plugins/studio/sub/meme/plugin.yaml",
+      "sha256": "7c5c33f0ff855b828b105734d7caa06be6bb21f0becd0dbbbe07209f41f6c116",
+      "accept": [
+        "7c5c33f0ff855b828b105734d7caa06be6bb21f0becd0dbbbe07209f41f6c116",
+        "f36122613efd802ecbd0b6b1b3000350358597b1fd81586e40fac749d07ff904"
+      ],
+      "create": false
+    },
+    {
+      "source": "render_meme.py",
+      "path": "plugins/studio/sub/meme/tools/render_meme.py",
+      "sha256": "4424be45e45c1ec56c68571f3452edc0e4fb429ea017c67e1892de64375ee66c",
+      "accept": [
+        "4424be45e45c1ec56c68571f3452edc0e4fb429ea017c67e1892de64375ee66c",
+        "af7369b89629bde1d59b07c7e589b7523405c862e7a63934d6bf1c2bf5c153d8"
+      ],
+      "create": false
+    },
+    {
+      "source": "studio-tasks.ts",
+      "path": "plugins/studio/lib/tasks.ts",
+      "sha256": "a04daff13add622dd27ebdd7ee53d5dbc47f0e9284be9ce8d82728354d687eb5",
+      "accept": [
+        "a04daff13add622dd27ebdd7ee53d5dbc47f0e9284be9ce8d82728354d687eb5",
+        "7e764450bafdc3242ee184b7305db94b6395f6604c1ca66d3ca4acc8639db434"
+      ],
+      "create": false
+    },
+    {
+      "path": "plugins/gallery/src/page.js",
+      "source": "gallery-page.js",
+      "accept": [
+        "63b0725cc021bb9605a661572afb420e45a213064cc0535f1f6fba9112a57aab",
+        "b8164ecf1c5522d62082f97e990bc0af6fe96fa43b03dbdd33c386b5ed6990be",
+        "ad4815f5569a8a13ee565d29ab60309a8aa7c6e65e2bc95908efcca29bc6e950"
+      ],
+      "create": false,
+      "sha256": "63b0725cc021bb9605a661572afb420e45a213064cc0535f1f6fba9112a57aab"
+    },
+    {
+      "source": "gallery-gpu-lease.ts",
+      "path": "plugins/gallery/src/gpu-lease.ts",
+      "sha256": "5d7164c29f685469ab60f0aa0f7a09fe106ea361b39fb11b34b6bde900308146",
+      "accept": [
+        "5d7164c29f685469ab60f0aa0f7a09fe106ea361b39fb11b34b6bde900308146"
+      ],
+      "create": true
+    },
+    {
+      "source": "gallery-models.ts",
+      "path": "plugins/gallery/src/models.ts",
+      "sha256": "582d9a209e2780385a1cca5c12e4be7ed5e6fa09bdb8bbb3ab1bb004b4ca93f9",
+      "accept": [
+        "582d9a209e2780385a1cca5c12e4be7ed5e6fa09bdb8bbb3ab1bb004b4ca93f9",
+        "a1cefc3bd6d849cc7777cb1be00cd189fa7bbd3322ee69f41f578a1010f87d8f",
+        "b9e85c8eff35bf0f0519a979cb7051c856ac0a0203e0dac3194758aa56687078"
+      ],
+      "create": false
+    },
+    {
+      "source": "gallery-network.ts",
+      "path": "plugins/gallery/src/network.ts",
+      "sha256": "1df2c44a060d0d51d29bbdd0e52f71b3350a9117dd726028e663e6f69fdcd2c4",
+      "accept": [
+        "1df2c44a060d0d51d29bbdd0e52f71b3350a9117dd726028e663e6f69fdcd2c4",
+        "7ca7faafb6f1a5e7711bd32047187b0641272e66f0e384ec5bc124e911e00595"
+      ],
+      "create": false
+    },
+    {
+      "source": "gallery-vision-fallback.ts",
+      "path": "plugins/gallery/src/vision-fallback.ts",
+      "sha256": "5d758e8c6d82e57853a6505237d3ea6111a5d09685ea9602d9ce7b9e3012d5fa",
+      "accept": [
+        "5d758e8c6d82e57853a6505237d3ea6111a5d09685ea9602d9ce7b9e3012d5fa",
+        "8e3e1b33d7405ca3093d8ece8b3c22953d212a87006eeaeb99d22b9dcd83cafe"
+      ],
+      "create": true
+    },
+    {
+      "source": "gallery-runtime.ts",
+      "path": "plugins/gallery/src/runtime.ts",
+      "sha256": "651ced62f53019793a1afe6f15c86e094540bd3a4b586472c9fd62eb48519807",
+      "accept": [
+        "651ced62f53019793a1afe6f15c86e094540bd3a4b586472c9fd62eb48519807",
+        "7803c38da28606ce4b4279ddfccd7c2fe327cb6097df78451e0d0c432967da5b"
+      ],
+      "create": false
+    },
+    {
+      "source": "gallery-page.html",
+      "path": "plugins/gallery/src/page.html",
+      "sha256": "0528c52adbe48f99cd844ea96b09d07395b1317f77e450522ef5599a91b04d01",
+      "accept": [
+        "0528c52adbe48f99cd844ea96b09d07395b1317f77e450522ef5599a91b04d01",
+        "86cc914efb03861ac23eff879d6e617ac44249a1f2db3e156c117057b64e626c"
+      ],
+      "create": false
+    },
+    {
+      "source": "gallery-store.ts",
+      "path": "plugins/gallery/src/store.ts",
+      "sha256": "6aa2e179fb71d247e76c06a1b190071cfd933c76d0cb1dc3c8eeb8a9a3d3ffa4",
+      "accept": [
+        "6aa2e179fb71d247e76c06a1b190071cfd933c76d0cb1dc3c8eeb8a9a3d3ffa4",
+        "8d23ad625d112fb3122b85e4b7e0be9a0e8c5cdb6d08875517fb58edd50beefc"
+      ],
+      "create": false
     }
   ]
 }

@@ -9,12 +9,15 @@ import { b64, describeFailure, httpJson, joinUrl, stripDataUri } from './util.ts
 
 export const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    if (signal) {
-      const onAbort = () => {
+    const timer = setTimeout(() => {
+      if (signal) signal.removeEventListener('abort',onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
         clearTimeout(timer);
         reject(new Error('已取消'));
-      };
+    };
+    if (signal) {
       if (signal.aborted) onAbort();
       else signal.addEventListener('abort', onAbort, { once: true });
     }
@@ -85,7 +88,11 @@ export class ComfyClient {
   }
 
   async waitFor(id: string, signal?: AbortSignal, timeoutMs = this.timeoutMs): Promise<any> {
-    const deadline = Date.now() + timeoutMs;
+    const started = Date.now();
+    let deadline = started + timeoutMs;
+    // Extend the stock local image timeout only while this exact prompt is still active.
+    const canExtend = timeoutMs === 300000 && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(this.base).hostname);
+    const hardStop = started + 900000;
     while (Date.now() < deadline) {
       const r = await this.call(`/history/${encodeURIComponent(id)}`, { signal, timeoutMs: 20_000 });
       if (r.ok) {
@@ -105,9 +112,16 @@ export class ComfyClient {
           if (item.outputs && Object.keys(item.outputs).length) return item;
         }
       }
+      if (canExtend && Date.now() + 5000 >= deadline && deadline < hardStop && r.ok) {
+        const q = await this.call('/queue', {signal, timeoutMs: 6000});
+        if (q.ok && Array.isArray(q.json?.queue_running) &&
+            q.json.queue_running.some((entry: unknown) => Array.isArray(entry) && entry[1] === id)) {
+          deadline = Math.min(hardStop, Date.now()+60000);
+        }
+      }
       await sleep(1200, signal);
     }
-    throw new Error(`等了 ${Math.round(timeoutMs / 1000)} 秒还没出结果`);
+    throw new Error(`等了 ${Math.round((Date.now()-started) / 1000)} 秒还没出结果`);
   }
 
   /** 从 history 的 outputs 里挑出所有产物文件（图片/视频都走 filename+subfolder+type）。 */

@@ -1,5 +1,16 @@
 # 画室与蒙版换色
 
+## 2026.12.27.3 按需补词与动态表情
+
+- 适配画室及其图片、提示词小抄、表情包工坊三个子插件。安装前先备份，关闭正在运行的画室任务，安装后重载画室。应用包只更换程序，保留用户词库、开关、私聊和图库。画室单包中的图库代码与 2026.12.27.2 的图库修复版一致。
+- 在画室的提示词小抄设置中开启自动补词，勾选画图与所需词层，按需从负面分类填入共用负面词并保存。原版示例有 130 条正向词和 10 条负面词，负面词只用于排除缺陷。指定 negative 时优先使用该值。参考图与蒙版跳过自动补词。
+- draw 的 promptkit 可选 auto、match、creative 或 off。auto 按设置匹配短描述。match 将单独列出的已匹配中文标签换成英文，保留正文，适合本机 SDXL。只有 creative 为未指定的词层随机补充细节。off 保留原输入并跳过共用负面词。精确复现请明确指定模型或工作流、种子和参数。
+- 本机未指定工作流的普通静物优先选现有 RealVis Lightning 4 工作流。修复默认值为整数时 CFG 不接受小数的问题。运行中重复提交同一会话和参数的单图 ComfyUI 请求会返回原任务号。draw_task 查询运行中的 ComfyUI 任务每次最多等约 45 秒，取消操作只针对尚未运行的本机任务。单图完成时尝试入库一次，后续可直接读取 task.galleryId，查询不会再次入库。需要图库服务正常并允许写入。
+- ComfyUI 冷启动时，进程存活且日志有进展才会从 3 分钟延至最多 6 分钟。默认等待 300 秒的本机出图，只为队列中正在执行的同一任务延长等待，最多 15 分钟。自定义时限与远程服务不延长。
+- studio_meme_make 与 studio_meme_set 支持 GIF，保留帧、间隔、循环次数。PNG、JPEG、WebP 静图输出 PNG。需要能加载 Pillow 的 Python 及中文字体。动画限 400 帧、累计解码 3 亿像素、渲染 6400 万像素，超限可改用较小素材或减小宽度。输出文件仍可从工坊清理。
+- studio_meme_reply 只在 QQ 私聊、当前白名单联系人和 full 权限下发送一张新表情，素材须为未归档的表情，原图访问需开启。query 按画面搜索，或传完整 sourceId。animated 可限定动图或静图。复用现有发送回执，20 秒内不连发，10 分钟内不重复相同字幕。结果不明时不自动重试。不会把成品永久收藏到图库。停用表情包工坊可关闭此功能。
+- 在鲸鱼安装根目录用 Node 24 运行 node <解压目录>/test-studio-chat.mjs。需要图库的 sharp 依赖和带 Pillow 的 Python，可用 STUDIO_PYTHON 指定解释器。隔离测试使用虚拟收件人，不访问真实 QQ。
+
 ## 2026.12.20.7 本地推理内存保护
 
 针对内存不超过 24 GiB 的 Windows 电脑。建议同时更新 vision-plugin、studio-image、edge-tts-voice-monitor、whalelife-monitor 或使用八模块合集。更新后重载视觉、画室和语音插件，并重启显卡闲置守护。无需新计划任务。
@@ -51,6 +62,20 @@ manifest.json 列出源文件、安装位置和已知版本哈希。发现未知
 |---|---|
 | comfy-run-hidden.pyw | comfy/run-hidden.pyw |
 | free-gpu.ps1 | free-gpu.ps1 |
+| studio-words.ts | plugins/studio/lib/words.ts |
+| studio-promptkit-index.ts | plugins/studio/sub/promptkit/index.ts |
+| studio-meme-index.ts | plugins/studio/sub/meme/index.ts |
+| studio-meme-plugin.yaml | plugins/studio/sub/meme/plugin.yaml |
+| render_meme.py | plugins/studio/sub/meme/tools/render_meme.py |
+| studio-tasks.ts | plugins/studio/lib/tasks.ts |
+| gallery-page.js | plugins/gallery/src/page.js |
+| gallery-gpu-lease.ts | plugins/gallery/src/gpu-lease.ts |
+| gallery-models.ts | plugins/gallery/src/models.ts |
+| gallery-network.ts | plugins/gallery/src/network.ts |
+| gallery-vision-fallback.ts | plugins/gallery/src/vision-fallback.ts |
+| gallery-runtime.ts | plugins/gallery/src/runtime.ts |
+| gallery-page.html | plugins/gallery/src/page.html |
+| gallery-store.ts | plugins/gallery/src/store.ts |
 | gallery-index.ts | plugins/gallery/src/index.ts |
 | gpu-idle-watch.ps1 | gpu-idle-watch.ps1 |
 | studio-image-index.ts | plugins/studio/sub/image/index.ts |

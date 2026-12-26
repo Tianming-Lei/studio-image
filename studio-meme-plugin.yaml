@@ -1,0 +1,9 @@
+id: meme
+name: 表情包工坊
+version: 0.2.26
+description: 画室的表情包工坊，支持字幕、气泡、描边和 GIF 动图。可在已授权的当前 QQ 私聊中从表情图库选图制作并回复，普通制作仍返回临时引用。
+apiVersion: "1.0.0"
+depends: [studio, tools]
+optionalDepends: [gallery, qq]
+
+

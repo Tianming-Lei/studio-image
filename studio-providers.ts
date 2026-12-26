@@ -873,7 +873,7 @@ export async function runBackend(
       const note = await ctx.beforeLocalDraw?.();
       signal.throwIfAborted();
       const result = await runner(req, ctx);
-      if (note) result.notes = [note, ...(result.notes ?? [])];
+      if (note && result.ok) result.notes = [note, ...(result.notes ?? [])];
       return result;
     } finally { release(); }
   } catch (error: any) {

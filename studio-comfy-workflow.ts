@@ -251,7 +251,7 @@ export function inferMapping(workflow: Record<string, any>): Mapping {
     if (typeof value !== 'number') continue;
     const name = field === 'noise_seed' ? 'seed' : field;
     if (slots[name]) continue;
-    bind(name, { node: main, input: field, kind: Number.isInteger(value) ? 'int' : 'float', mode: 'replace' });
+    bind(name, { node: main, input: field, kind: name === 'cfg' ? 'float' : 'int', mode: 'replace' });
   }
   for (const field of ['sampler_name', 'scheduler']) {
     if (typeof mainNode.inputs[field] !== 'string') continue;
@@ -352,7 +352,9 @@ export function validateMapping(workflow: Record<string, any>, mapping: any): Ma
       const key = `${node}.${input}`;
       if (seen.has(key)) throw new WorkflowError(`同一个输入被重复映射：${key}`);
       seen.add(key);
-      const kind = item.kind as SlotKind;
+      // Old cached mappings used the example value 1.0 to infer an integer.
+      const kind: SlotKind = name === 'cfg' && input === 'cfg' && item.kind === 'int' &&
+        ['KSampler','KSamplerAdvanced','SamplerCustom'].includes(workflow[node].class_type) ? 'float' : item.kind;
       if (!['text', 'int', 'float', 'image-name', 'image-b64', 'mask-name', 'mask-b64', 'lora-name'].includes(kind)) {
         throw new WorkflowError(`槽位 ${name} 的 kind 不合法`);
       }

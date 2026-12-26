@@ -4,6 +4,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Context, MultimodalToolOutput } from 'whalelife';
@@ -45,7 +46,7 @@ type StudioService = {
 
 /** 画室子插件「提示词小抄」暴露的可选服务；没装或停用时按原文出图。 */
 type PromptkitService = {
-  enrich?(input: { text: string; kind?: string; signal?: AbortSignal }): Promise<
+  enrich?(input: { text: string; kind?: string; mode?: string; signal?: AbortSignal }): Promise<
     { text?: string; added?: Array<{ cat?: string; word?: string }>; skipped?: string } | null
   >;
   /** 随机配方：按小抄选中的层各挑一个词，用来给「随便画」补完整内容。 */
@@ -89,11 +90,11 @@ export async function apply(ctx: Context) {
   }
 
   /** 出图前让小抄补几个细节词；插件没装、关了自动补词或出错都按原文走。 */
-  const enrichPrompt = async (text: string, kind: string, signal?: AbortSignal) => {
+  const enrichPrompt = async (text: string, kind: string, signal?: AbortSignal, mode = 'auto') => {
     const service = promptkit;
     if (!service?.enrich) return { text, added: [] as Array<{ cat: string; word: string }> };
     try {
-      const result = await service.enrich({ text, kind, signal });
+      const result = await service.enrich({ text, kind, signal, mode });
       const added = Array.isArray(result?.added)
         ? result!.added.filter((item: any) => item?.word).map((item: any) => ({ cat: String(item.cat ?? ''), word: String(item.word) }))
         : [];
@@ -115,6 +116,27 @@ export async function apply(ctx: Context) {
       ctx.logger.warn(`[画画] 读取共用负面提示词失败：${String(error?.message ?? error)}`);
       return '';
     }
+  };
+
+  // One policy for single images and batches. No unsolicited changes to edits.
+  const assist = async (req: GenRequest, args: any, kind: string, signal?: AbortSignal) => {
+    const notes: string[] = [];
+    if (req.mask) req.extra = { ...req.extra, original_prompt: req.prompt };
+    if (req.image || req.mask || req.refs?.length || args?.reference || args?.promptkit === 'off') return notes;
+    if (!String(req.negative ?? '').trim()) {
+      const shared = await sharedNegative();
+      if (shared) {
+        req.negative = shared;
+        notes.push('小抄共用负面词已传入 ' + shared.split(/[,，\n]/).filter(x => x.trim()).length + ' 项');
+      }
+    }
+    const mode = args?.promptkit === 'creative' || args?.promptkit === 'match' ? args.promptkit : 'auto';
+    const enriched = await enrichPrompt(req.prompt, kind, signal, mode);
+    if (enriched.added.length) {
+      req.prompt = enriched.text;
+      notes.push('小抄补词：' + enriched.added.map(item => item.word).join(', '));
+    }
+    return notes;
   };
 
   const tasks = new TaskBox({
@@ -173,7 +195,7 @@ export async function apply(ctx: Context) {
     if (task.status === 'done') {
       const files = (task.files ?? []).filter((file: any) => file.kind === 'image');
       const first = files[0]?.path;
-      const galleryId = first ? await ingest(first, String(task.prompt ?? '')) : null;
+      const galleryId = task.galleryId ?? null;
       return {
         status: 'ok',
         backend: task.backend,
@@ -197,7 +219,7 @@ export async function apply(ctx: Context) {
       status: 'running',
       taskId: task.id,
       backend: task.backend,
-      hint: `还在跑。用 draw_task 工具传 id="${task.id}" 再查一次；完成后再看 image_view。`,
+      hint: `还在跑。用 draw_task 工具传 id="${task.id}" 再查一次，等待同一任务，勿重新提交。完成后用 task.galleryId 发送。`,
     };
   };
 
@@ -218,19 +240,7 @@ export async function apply(ctx: Context) {
     const explicit: Record<string, any> = requestOf(args);
     for (const key of Object.keys(explicit)) if (explicit[key] === undefined) delete explicit[key];
     const req: GenRequest = { ...preset, ...explicit, prompt: text };
-    // 共用负面：这次没自己传 negative 才用设置里的那条；传了就以传的为准。
-    if (!String(req.negative ?? '').trim()) {
-      const shared = await sharedNegative();
-      if (shared) req.negative = shared;
-    }
-    // 小抄补词：只补画面细节，不改人设、年龄和已写好的外观。
-    if (req.mask) req.extra = { ...req.extra, original_prompt: req.prompt };
-    const enriched = await enrichPrompt(req.prompt, kind, session?.signal);
-    const promptNotes: string[] = [];
-    if (enriched.added.length) {
-      req.prompt = enriched.text;
-      promptNotes.push(`小抄补词：${enriched.added.map((item) => item.word).join(', ')}`);
-    }
+    const promptNotes = await assist(req, args, kind, session?.signal);
     // 没给参考图、但设置里存了定妆照：默认拿它锁脸（只在自拍这类「必须是本人」的动作上生效）。
     const lockFace = anchor === true || anchor === 'full';
     const lockLora = lockFace || anchor === 'lora';
@@ -286,7 +296,7 @@ export async function apply(ctx: Context) {
         const names = (await studio().workflows({ kind: 'image' })).map((item) => String(item.name));
         const find = (keeps: RegExp[], rejects: RegExp[] = []) =>
           names.find((name) => keeps.every((re) => re.test(name)) && !rejects.some((re) => re.test(name)));
-        let pick = '';
+        let pick: string | undefined = '';
         if (req.mask) {
           // 蒙版重绘按画风挑：真人 → realvis-inpaint；二次元 → anime-animagine-inpaint
           pick =
@@ -299,8 +309,17 @@ export async function apply(ctx: Context) {
               : style === 'anime'
                 ? find([/anime|animagine/i, /img2img|i2i/i])
                 : find([/img2img|i2i/i]);
-        } else if (style === 'real') {
-          pick = find([/realvis/i], [/img2img|i2i|inpaint/i]);
+        } else if (style === 'real' || (!style && !req.model && /静物|\bstill life\b/i.test(text))) {
+          // Avoid falling into the portrait/animation preset on object studies.
+          const still = !req.model && /静物|\bstill life\b/i.test(text);
+          pick = (still && names.find(name => /^sdxl-realvis-lightning4\.json$/i.test(name))) ||
+            find([/realvis/i], [/img2img|i2i|inpaint/i]);
+          if (still && pick && /^sdxl-realvis-lightning4\.json$/i.test(pick) &&
+              !req.steps && !req.cfg && !req.sampler && !req.scheduler && args?.promptkit !== 'off') {
+            req.steps = 4;
+            req.cfg = 1.25;
+            req.sampler = 'euler';
+          }
         } else {
           // 没提画风时，本地兜底用 Animagine
           pick = find([/anime|animagine/i, /t2i/i], [/img2img|i2i|inpaint/i]) || find([/t2i/i], [/img2img|i2i|inpaint/i]);
@@ -378,14 +397,26 @@ export async function apply(ctx: Context) {
     };
     const attempt = async (target: { name: string; backend: any }) => {
       const wakeNote = target.name === 'comfy' ? await ensureLocal() : '';
+      const key = session?.id && target.name === 'comfy'
+        ? createHash('sha256').update(JSON.stringify([session.id,session.channel,session.account,session.sender,kind,req])).digest('hex')
+        : undefined;
       const record = tasks.create(
         { kind: 'image', backend: target.name, prompt: req.prompt, width: req.width, height: req.height },
-        (signal) => runBackend(target.name, req, { ...provider, backend: target.backend, signal, beforeLocalDraw: freeGpuForLocal }),
+        async (signal) => {
+          const generated = await runBackend(target.name, req, { ...provider, backend: target.backend, signal, beforeLocalDraw: freeGpuForLocal });
+          if (!generated.ok) return generated;
+          const first = generated.files.find(f => f.kind === 'image');
+          if (!first || signal.aborted) return generated;
+          // Complete the handoff inside the single-image job. Polling never repeats a write.
+          const galleryId = await ingest(first.path, String(req.prompt ?? ''), signal);
+          return { ...generated, meta: { ...generated.meta, galleryId } };
+        },
+        key,
       );
       const waited = Number(args?.wait_seconds ?? waitDefault);
       const finished = await waitTask(record.id, Math.min(600, Math.max(0, waited)) * 1000, session?.signal);
-      const result = finish(finished);
-      if (wakeNote) result.notes = [wakeNote, ...(result.notes ?? [])];
+      const result = await finish(finished);
+      if (wakeNote) return { ...result, notes: [wakeNote, ...('notes' in result && Array.isArray(result.notes) ? result.notes : [])] };
       return result;
     };
     // 4xx（参数错、key 错、内容审核）不算“没反应”——不回落，免得掩盖真实原因
@@ -415,13 +446,14 @@ export async function apply(ctx: Context) {
   ctx.tools.register({
     name: 'draw',
     description:
+      '提示词小抄按需使用。构图、光影、氛围、风格可用 promptkit=match 匹配词库。本机 SDXL 宜用简短英文主体，中文标签用逗号单独分隔，不重复翻译。想找灵感可先 prompt_search。明确要求自由发挥才选 creative。精确复现选 off。不要把负面词写进画面。' +
       '画一张图（也用来生成照片）。用户说「随便画一幅 / 画个我 / 来张图 / 给我看看 / 发个自拍 / 拍个风景」时都用它：' +
       '自拍和风景只是提示词不同 —— prompt 里写清楚"自拍、手机前置、近景"或"没人入镜的角落、自然光"，别只写"一个人"。' +
       '要人物出镜，外貌按设置里的人设写全（appearance / defaultOutfit / prop），否则每张脸都不一样；人设留空就按参考图或通用人物。' +
       '默认走画室配好的后端；backend 可以指定 comfy / sdwebui / openai / gemini / dashscope。' +
       '只给 model（本地模型文件名）不给 workflow 时，插件会按这个模型现拼一份工作流再跑。' +
       '要给参考图传 image（本地路径），要重绘传 mask（与原图同尺寸的黑白蒙版，白=重画）。' +
-      '一分钟内完的会直接给文件路径；更久会给任务号，用 draw_task 查。' +
+      '先实际调用，拿到编号后才可说已提交。等待期内完成会直接给文件路径，超时后用 draw_task 等待原任务。' +
       '出图后返回值里的 galleryId 就是发图要用的图库 ID，照 sendHint 发出去 —— 只说"画好了"用户看不到图。' +
       '发出去时不要描述画面里有什么（不报穿了什么、光怎么样、镜头在哪），最多一句说不出来的那点，或者干脆不配字。' +
       '图里要出现中文就直接写进 prompt、用中文引号括住（例如 招牌上用红色黑体写着"热牛奶"），一句七八个字以内，' +
@@ -432,6 +464,7 @@ export async function apply(ctx: Context) {
       type: 'object',
       properties: {
         prompt: { type: 'string', minLength: 1, description: '画面描述' },
+        promptkit: { type: 'string', enum: ['auto', 'match', 'creative', 'off'], description: 'auto 按设置匹配短描述。match 按需补已有词的英文。creative 才随机补未指定的层。off 保留输入。重绘跳过。未传 negative 时用共用负面词。' },
         negative: { type: 'string', description: '不要出现的东西（部分后端不支持）' },
         size: { type: 'string', description: '宽x高，例如 832x1216' },
         width: { type: 'integer', description: '宽（和 height 一起用，优先于 size）' },
@@ -768,7 +801,7 @@ export async function apply(ctx: Context) {
       properties: {
         items: {
           type: 'array',
-          description: '每项至少有 prompt，可带 negative/size/seed/steps/model/image/mask/workflow',
+          description: '每项至少有 prompt，可带 promptkit/negative/size/seed/steps/model/image/mask/workflow',
           items: { type: 'object' },
           minItems: 1,
         },
@@ -777,7 +810,7 @@ export async function apply(ctx: Context) {
       required: ['items'],
       additionalProperties: false,
     },
-    async run(args: any) {
+    async run(args: any, session: any) {
       const cfg = await studio().config();
       const paths = await studio().paths();
       const items = Array.isArray(args?.items) ? args.items : [];
@@ -796,14 +829,7 @@ export async function apply(ctx: Context) {
           problems.push(`#${index}: prompt 为空`);
           continue;
         }
-        if (req.mask) req.extra = { ...req.extra, original_prompt: req.prompt };
-    const enriched = await enrichPrompt(req.prompt, 'draw');
-        if (enriched.added.length) req.prompt = enriched.text;
-        // 共用负面（每张单独判断：这一张自己传了 negative 就用它的）
-        if (!String(req.negative ?? '').trim()) {
-          const shared = await sharedNegative();
-          if (shared) req.negative = shared;
-        }
+        await assist(req, item, 'draw', session.signal);
         const provider: ProviderContext = {
           backend: picked.backend,
           cfg,
@@ -831,7 +857,7 @@ export async function apply(ctx: Context) {
 
   ctx.tools.register({
     name: 'draw_task',
-    description: '查画室的出图任务：给 id 看结果（含文件路径、种子、错误），action=list 看最近的，action=cancel 取消还在排队的。',
+    description: '查画室的出图任务，单张完成可用 task.galleryId 发图，本机任务运行中每次最多等 45 秒。running 表示待完成，勿猜测失败或重新提交。给 id 看结果（含文件路径、种子、错误），action=list 看最近的，action=cancel 取消还在排队的。',
     danger: 'safe',
     schema: {
       type: 'object',
@@ -842,7 +868,7 @@ export async function apply(ctx: Context) {
       },
       additionalProperties: false,
     },
-    async run(args: any) {
+    async run(args: any, session) {
       const action = String(args?.action ?? (args?.id ? 'get' : 'list'));
       if (action === 'list') {
         const records = tasks.list(Number(args?.limit ?? 20));
@@ -852,12 +878,25 @@ export async function apply(ctx: Context) {
       const id = String(args?.id ?? '').trim();
       if (!id) return { status: 'error', error: '要给任务号' };
       if (action === 'cancel') {
+        // Detaching the watcher cannot cancel a running ComfyUI job. Never interrupt another client's work.
+        const active = tasks.get(id);
+        if (active?.status === 'running' && active.backend === 'comfy') {
+          return {status:'running', taskId:id, canceled:false, text:'本机正在画。只能取消排队任务。请等待同一任务完成，勿重画。'};
+        }
         const done = tasks.cancel(id);
         return { status: done ? 'ok' : 'error', text: done ? `已取消 ${id}` : `${id} 不在可取消状态` };
       }
-      const record = tasks.get(id);
+      const prior = tasks.get(id);
+      const checking = session?.signal ? AbortSignal.any([ctx.signal, session.signal]) : ctx.signal;
+      const record = prior?.backend === 'comfy' && prior.status === 'running'
+        ? await waitTask(id, 45000, checking) : prior;
       if (!record) return { status: 'error', error: `没有这个任务：${id}` };
-      return { status: 'ok', task: { ...record, summary: describeTask(record) } };
+      const task = { ...record, summary: describeTask(record) };
+      if (record.backend === 'comfy' && record.status === 'running') {
+        const seconds = Math.floor((Date.now() - Date.parse(record.startedAt ?? record.createdAt))/1000);
+        return {status:'ok', task, elapsedSeconds:seconds, hint:'本机仍在运行，耗时几分钟很常见。未收到失败结果，请继续用同一 id 查询，勿重复提交、取消、改用云端或猜测卡死。'};
+      }
+      return {status:'ok', task, ...(record.galleryId ? {hint:'已入库。需要回图时核对当前收件人，用 task.galleryId 发送一次。'} : {})};
     },
   });
 
